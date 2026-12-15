@@ -3,7 +3,8 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
-import type { TastingDetail, Vote } from './types'
+import type { TastingDetail, Vote, Item } from './types'
+import MyRatings from './MyRatings.vue'
 import ItemsTable from './ItemsTable.vue'
 
 const route = useRoute()
@@ -19,7 +20,10 @@ const newItemPrice = ref('')
 const addingItem = ref(false)
 
 const myVotes = ref<Record<number, number>>({})
-const submittingVotes = ref(false)
+
+const showParticipantStats = ref(false)
+const showItemStats = ref(false)
+const expandedParticipants = ref<number[]>([])
 
 const isCreator = computed(() => tasting.value?.created_by === auth.user?.id)
 const isParticipant = computed(() =>
@@ -27,20 +31,55 @@ const isParticipant = computed(() =>
 )
 const isLocked = computed(() => tasting.value?.locked ?? false)
 
-const voterTotals = computed(() => {
+interface ParticipantStat {
+  user_id: number
+  user_name: string
+  total: number
+  count: number
+  votes: { item_name: string; score: number }[]
+}
+
+const participantStats = computed<ParticipantStat[]>(() => {
   if (!tasting.value?.items) return []
-  const totals: Record<number, { user_name: string; total: number; count: number }> = {}
+  const stats: Record<number, ParticipantStat> = {}
   for (const item of tasting.value.items) {
     if (!item.votes) continue
     for (const vote of item.votes) {
-      if (!totals[vote.user_id]) {
-        totals[vote.user_id] = { user_name: vote.user_name, total: 0, count: 0 }
+      if (!stats[vote.user_id]) {
+        stats[vote.user_id] = { user_id: vote.user_id, user_name: vote.user_name, total: 0, count: 0, votes: [] }
       }
-      totals[vote.user_id]!.total += vote.score
-      totals[vote.user_id]!.count++
+      stats[vote.user_id]!.total += vote.score
+      stats[vote.user_id]!.count++
+      stats[vote.user_id]!.votes.push({ item_name: item.name, score: vote.score })
     }
   }
-  return Object.values(totals).sort((a, b) => b.total - a.total)
+  return Object.values(stats).sort((a, b) => b.total - a.total)
+})
+
+interface ItemStat {
+  id: number
+  name: string
+  avg: number
+  min: number
+  max: number
+  rank: number
+}
+
+const itemStats = computed<ItemStat[]>(() => {
+  if (!tasting.value?.items) return []
+  return [...tasting.value.items]
+    .map((item) => {
+      const scores = (item.votes || []).map((v) => v.score)
+      return {
+        id: item.id,
+        name: item.name,
+        avg: item.avg_score,
+        min: scores.length ? Math.min(...scores) : 0,
+        max: scores.length ? Math.max(...scores) : 0,
+        rank: item.rank,
+      }
+    })
+    .sort((a, b) => a.rank - b.rank)
 })
 
 const daysLeft = computed(() => {
@@ -50,6 +89,15 @@ const daysLeft = computed(() => {
   const diff = deadline.getTime() - Date.now()
   return Math.max(0, Math.ceil(diff / (24 * 60 * 60 * 1000)))
 })
+
+function toggleParticipant(userId: number) {
+  const idx = expandedParticipants.value.indexOf(userId)
+  if (idx === -1) {
+    expandedParticipants.value.push(userId)
+  } else {
+    expandedParticipants.value.splice(idx, 1)
+  }
+}
 
 async function loadTasting() {
   loading.value = true
@@ -116,26 +164,18 @@ async function joinTasting() {
   }
 }
 
-async function submitVotes() {
-  submittingVotes.value = true
+async function rateItem(itemId: number, score: number) {
+  myVotes.value[itemId] = score
   try {
-    const votes = Object.entries(myVotes.value).map(([itemId, score]) => ({
-      item_id: Number(itemId),
-      score,
-    }))
-    await api.put(`/tastings/${tastingId}/votes`, { votes }, {
+    await api.put(`/tastings/${tastingId}/votes`, {
+      votes: [{ item_id: itemId, score }],
+    }, {
       headers: { Authorization: `Bearer ${auth.token}` },
     })
     await loadTasting()
   } catch {
-    error.value = 'Bewertungen konnten nicht gespeichert werden.'
-  } finally {
-    submittingVotes.value = false
+    error.value = 'Bewertung konnte nicht gespeichert werden.'
   }
-}
-
-function updateVote(itemId: number, score: number) {
-  myVotes.value[itemId] = score
 }
 
 function formatDate(dateStr: string) {
@@ -155,7 +195,8 @@ onMounted(loadTasting)
     <v-alert v-else-if="error && !tasting" type="error">{{ error }}</v-alert>
 
     <template v-else-if="tasting">
-      <div class="d-flex justify-space-between align-start mb-4 flex-wrap ga-2">
+      <!-- Header -->
+      <div class="d-flex justify-space-between align-start mb-2 flex-wrap ga-2">
         <div>
           <h2 class="text-h5 font-weight-bold mb-1">{{ tasting.name }}</h2>
           <div class="d-flex align-center ga-2 flex-wrap">
@@ -171,6 +212,13 @@ onMounted(loadTasting)
         <v-btn variant="text" prepend-icon="mdi-arrow-left" to="/voting" size="small">
           Zurück
         </v-btn>
+      </div>
+
+      <!-- Participants as chips -->
+      <div class="d-flex flex-wrap ga-1 mb-4">
+        <v-chip v-for="p in tasting.participants" :key="p.user_id" size="small">
+          {{ p.user_name }}
+        </v-chip>
       </div>
 
       <v-alert v-if="error" type="error" density="compact" closable class="mb-4" @click:close="error = ''">
@@ -208,68 +256,115 @@ onMounted(loadTasting)
         </v-form>
       </v-card>
 
-      <!-- Items table -->
+      <!-- My ratings -->
+      <MyRatings
+        v-if="isParticipant && tasting.items && tasting.items.length > 0"
+        :items="tasting.items"
+        :my-votes="myVotes"
+        :is-locked="isLocked"
+        @rate="rateItem"
+      />
+
+      <!-- Leaderboard -->
       <ItemsTable
         v-if="tasting.items && tasting.items.length > 0"
         :items="tasting.items"
-        :participants="tasting.participants"
         :is-creator="isCreator"
-        :is-participant="isParticipant"
         :is-locked="isLocked"
-        :my-votes="myVotes"
-        :submitting-votes="submittingVotes"
-        @update:vote="updateVote"
         @remove-item="removeItem"
-        @submit-votes="submitVotes"
       />
 
       <div v-else class="text-center text-medium-emphasis pa-4">
         Noch keine Artikel vorhanden.
       </div>
 
-      <!-- Statistics -->
-      <v-card v-if="voterTotals.length > 0" class="mb-4 pa-4">
-        <div class="text-subtitle-1 font-weight-medium mb-3">Statistik</div>
-
-        <v-row class="mb-4">
-          <v-col cols="6" sm="3">
-            <div class="text-center">
-              <div class="text-h4 font-weight-bold">{{ tasting.participants.length }}</div>
-              <div class="text-caption text-medium-emphasis text-uppercase">Teilnehmer</div>
-            </div>
-          </v-col>
-          <v-col cols="6" sm="3">
-            <div class="text-center">
-              <div class="text-h4 font-weight-bold">{{ tasting.items.length }}</div>
-              <div class="text-caption text-medium-emphasis text-uppercase">Artikel</div>
-            </div>
-          </v-col>
-        </v-row>
-
-        <div class="text-subtitle-2 font-weight-medium mb-2">Gesamtpunkte pro Teilnehmer</div>
-        <v-list density="compact" class="bg-transparent">
-          <v-list-item v-for="vt in voterTotals" :key="vt.user_name">
-            <v-list-item-title>{{ vt.user_name }}</v-list-item-title>
-            <template #append>
-              <span class="text-body-2 text-medium-emphasis">
-                {{ vt.total.toFixed(1) }} Punkte ({{ vt.count }} bewertet)
-              </span>
-            </template>
-          </v-list-item>
-        </v-list>
+      <!-- Teilnehmerstatistik (collapsed) -->
+      <v-card v-if="participantStats.length > 0" class="mb-4">
+        <v-card-item class="cursor-pointer" @click="showParticipantStats = !showParticipantStats">
+          <v-card-title class="text-subtitle-1">Teilnehmerstatistik</v-card-title>
+          <template #append>
+            <v-icon>{{ showParticipantStats ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
+          </template>
+        </v-card-item>
+        <v-expand-transition>
+          <div v-show="showParticipantStats">
+            <v-divider />
+            <v-card-text class="pa-0">
+              <v-list density="compact">
+                <template v-for="ps in participantStats" :key="ps.user_id">
+                  <v-list-item class="cursor-pointer" @click="toggleParticipant(ps.user_id)">
+                    <v-list-item-title>{{ ps.user_name }}</v-list-item-title>
+                    <v-list-item-subtitle>
+                      {{ ps.total.toFixed(1) }} Punkte · {{ ps.count }} bewertet
+                    </v-list-item-subtitle>
+                    <template #append>
+                      <v-icon size="small">
+                        {{ expandedParticipants.includes(ps.user_id) ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
+                      </v-icon>
+                    </template>
+                  </v-list-item>
+                  <v-expand-transition>
+                    <div v-show="expandedParticipants.includes(ps.user_id)">
+                      <v-list density="compact" class="pl-4">
+                        <v-list-item v-for="v in ps.votes" :key="v.item_name">
+                          <v-list-item-title class="text-body-2">{{ v.item_name }}</v-list-item-title>
+                          <template #append>
+                            <span class="text-body-2">{{ v.score.toFixed(1) }}</span>
+                          </template>
+                        </v-list-item>
+                      </v-list>
+                    </div>
+                  </v-expand-transition>
+                  <v-divider />
+                </template>
+              </v-list>
+            </v-card-text>
+          </div>
+        </v-expand-transition>
       </v-card>
 
-      <!-- Participants -->
-      <v-card class="pa-4">
-        <div class="text-subtitle-1 font-weight-medium mb-3">
-          Teilnehmer ({{ tasting.participants.length }})
-        </div>
-        <div class="d-flex flex-wrap ga-2">
-          <v-chip v-for="p in tasting.participants" :key="p.user_id" size="small">
-            {{ p.user_name }}
-          </v-chip>
-        </div>
+      <!-- Artikelstatistik (collapsed) -->
+      <v-card v-if="itemStats.length > 0" class="mb-4">
+        <v-card-item class="cursor-pointer" @click="showItemStats = !showItemStats">
+          <v-card-title class="text-subtitle-1">Artikelstatistik</v-card-title>
+          <template #append>
+            <v-icon>{{ showItemStats ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
+          </template>
+        </v-card-item>
+        <v-expand-transition>
+          <div v-show="showItemStats">
+            <v-divider />
+            <div class="overflow-x-auto">
+              <v-table density="compact">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Artikel</th>
+                    <th class="text-center">⌀</th>
+                    <th class="text-center">Min</th>
+                    <th class="text-center">Max</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="item in itemStats" :key="item.id">
+                    <td class="text-medium-emphasis">{{ item.rank }}</td>
+                    <td>{{ item.name }}</td>
+                    <td class="text-center font-weight-bold">{{ item.avg.toFixed(1) }}</td>
+                    <td class="text-center text-medium-emphasis">{{ item.min.toFixed(1) }}</td>
+                    <td class="text-center text-medium-emphasis">{{ item.max.toFixed(1) }}</td>
+                  </tr>
+                </tbody>
+              </v-table>
+            </div>
+          </div>
+        </v-expand-transition>
       </v-card>
     </template>
   </div>
 </template>
+
+<style scoped>
+.cursor-pointer {
+  cursor: pointer;
+}
+</style>
