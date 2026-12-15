@@ -93,7 +93,7 @@ async function downloadIcal() {
       <template #prepend>
         <v-icon
           v-if="isBirthday"
-          color="primary"
+          color="warning"
           class="mr-3"
         >
           mdi-cake-variant
@@ -143,7 +143,7 @@ async function downloadIcal() {
       </v-card-title>
       <v-card-subtitle class="text-wrap">
         {{ formatDate(event.date) }}
-        <span v-if="formatTime(event.date)"> · {{ formatTime(event.date) }} Uhr</span>
+        <span v-if="!isBirthday && formatTime(event.date)"> · {{ formatTime(event.date) }} Uhr</span>
         <br v-if="event.location" />
         <span v-if="event.location">
           <v-icon size="x-small" class="mr-1">mdi-map-marker</v-icon>{{ event.location }}
@@ -151,7 +151,7 @@ async function downloadIcal() {
       </v-card-subtitle>
       <template #append>
         <div class="d-flex align-center ga-2">
-          <div v-if="!past" class="d-flex ga-1">
+          <div v-if="!past && !isBirthday" class="d-flex ga-1">
             <v-chip v-if="rsvpCounts().accepted" size="x-small" color="success" variant="tonal">
               {{ rsvpCounts().accepted }}
               <v-icon end size="x-small">mdi-check</v-icon>
@@ -179,7 +179,7 @@ async function downloadIcal() {
           </div>
 
           <!-- Response list -->
-          <div v-if="event.responses && event.responses.length" class="mb-3">
+          <div v-if="!isBirthday && event.responses && event.responses.length" class="mb-3">
             <div class="text-caption text-medium-emphasis text-uppercase mb-1">Antworten</div>
             <div class="d-flex flex-wrap ga-1">
               <v-chip
@@ -200,7 +200,7 @@ async function downloadIcal() {
             <v-icon size="small" class="mr-1">mdi-map-marker</v-icon>{{ event.location }}
           </div>
 
-          <template v-if="!past">
+          <template v-if="!past && !isBirthday">
             <!-- RSVP buttons -->
             <div class="d-flex ga-2 mb-4">
               <v-btn

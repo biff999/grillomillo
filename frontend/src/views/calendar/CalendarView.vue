@@ -21,15 +21,26 @@ const upcomingEvents = computed(() =>
   events.value.filter((e) => new Date(e.date) >= today.value),
 )
 
+const thirtyDaysFromNow = computed(() => {
+  const d = new Date(today.value)
+  d.setDate(d.getDate() + 30)
+  return d
+})
+
 const pendingEvents = computed(() =>
   upcomingEvents.value.filter(
-    (e) => !e.responses?.some((r) => r.user_id === auth.user?.id),
+    (e) =>
+      !e.birthday_user_id &&
+      !e.responses?.some((r) => r.user_id === auth.user?.id),
   ),
 )
 
 const answeredEvents = computed(() =>
   upcomingEvents.value.filter(
-    (e) => e.responses?.some((r) => r.user_id === auth.user?.id),
+    (e) =>
+      (e.birthday_user_id && new Date(e.date) < thirtyDaysFromNow.value) ||
+      (!e.birthday_user_id &&
+        e.responses?.some((r) => r.user_id === auth.user?.id)),
   ),
 )
 
