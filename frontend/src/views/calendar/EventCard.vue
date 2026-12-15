@@ -36,7 +36,7 @@ function myRsvpIcon(): { icon: string; color: string } {
     case 'maybe':
       return { icon: 'mdi-help-circle', color: 'warning' }
     default:
-      return { icon: 'mdi-calendar-blank', color: 'medium-emphasis' }
+      return { icon: 'mdi-calendar-question', color: 'info' }
   }
 }
 
@@ -74,11 +74,44 @@ function statusColor(r: { status: string }) {
     <v-card-item class="cursor-pointer" @click="emit('toggle')">
       <template #prepend>
         <v-icon
-          :color="past ? 'medium-emphasis' : myRsvpIcon().color"
+          v-if="past"
+          color="medium-emphasis"
           class="mr-3"
         >
-          {{ past ? 'mdi-calendar-check' : myRsvpIcon().icon }}
+          mdi-calendar-check
         </v-icon>
+        <v-menu v-else location="bottom start">
+          <template #activator="{ props: menuProps }">
+            <v-icon
+              v-bind="menuProps"
+              :color="myRsvpIcon().color"
+              class="mr-3 cursor-pointer"
+              @click.stop
+            >
+              {{ myRsvpIcon().icon }}
+            </v-icon>
+          </template>
+          <v-list density="compact">
+            <v-list-item
+              prepend-icon="mdi-check"
+              title="Zusage"
+              :active="myRsvp() === 'accepted'"
+              @click="emit('respond', 'accepted')"
+            />
+            <v-list-item
+              prepend-icon="mdi-help"
+              title="Vielleicht"
+              :active="myRsvp() === 'maybe'"
+              @click="emit('respond', 'maybe')"
+            />
+            <v-list-item
+              prepend-icon="mdi-close"
+              title="Absage"
+              :active="myRsvp() === 'declined'"
+              @click="emit('respond', 'declined')"
+            />
+          </v-list>
+        </v-menu>
       </template>
       <v-card-title :class="['text-body-1', { 'text-medium-emphasis': past }]">
         {{ event.title }}

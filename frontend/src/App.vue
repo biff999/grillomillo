@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useDisplay } from 'vuetify'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -14,14 +14,19 @@ onMounted(() => {
   auth.fetchMe()
 })
 
-const navItems = [
-  { title: 'Kalender', to: '/calendar', icon: 'mdi-calendar' },
-  { title: 'Galerie', to: '/gallery', icon: 'mdi-image-multiple' },
-  { title: 'Tastings', to: '/voting', icon: 'mdi-glass-wine' },
-  { title: 'Statuten', to: '/rules', icon: 'mdi-book-open-variant' },
-  { title: 'Mitglieder', to: '/members', icon: 'mdi-account-group' },
-  { title: 'Konto', to: '/account', icon: 'mdi-account-cog' },
-]
+const navItems = computed(() => {
+  const items = [
+    { title: 'Kalender', to: '/calendar', icon: 'mdi-calendar' },
+    { title: 'Galerie', to: '/gallery', icon: 'mdi-image-multiple' },
+    { title: 'Tastings', to: '/voting', icon: 'mdi-glass-wine' },
+    { title: 'Statuten', to: '/rules', icon: 'mdi-book-open-variant' },
+  ]
+  if (auth.isAdmin) {
+    items.push({ title: 'Mitglieder', to: '/members', icon: 'mdi-account-group' })
+  }
+  items.push({ title: 'Konto', to: '/account', icon: 'mdi-account-cog' })
+  return items
+})
 
 function onNavClick() {
   if (!mdAndUp.value) {

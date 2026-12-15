@@ -15,12 +15,26 @@ const editingEvent = ref<EventDetail | null>(null)
 const saving = ref(false)
 const error = ref('')
 
+const today = computed(() => new Date(new Date().toDateString()))
+
 const upcomingEvents = computed(() =>
-  events.value.filter((e) => new Date(e.date) >= new Date(new Date().toDateString())),
+  events.value.filter((e) => new Date(e.date) >= today.value),
+)
+
+const pendingEvents = computed(() =>
+  upcomingEvents.value.filter(
+    (e) => !e.responses?.some((r) => r.user_id === auth.user?.id),
+  ),
+)
+
+const answeredEvents = computed(() =>
+  upcomingEvents.value.filter(
+    (e) => e.responses?.some((r) => r.user_id === auth.user?.id),
+  ),
 )
 
 const pastEvents = computed(() =>
-  events.value.filter((e) => new Date(e.date) < new Date(new Date().toDateString())),
+  events.value.filter((e) => new Date(e.date) < today.value),
 )
 
 async function loadEvents() {
@@ -128,12 +142,12 @@ onMounted(loadEvents)
       {{ error }}
     </v-alert>
 
-    <!-- Upcoming events -->
-    <div v-if="upcomingEvents.length" class="mb-6">
-      <div class="text-subtitle-2 text-medium-emphasis text-uppercase mb-3">Anstehend</div>
+    <!-- Pending response -->
+    <div v-if="pendingEvents.length" class="mb-6">
+      <div class="text-subtitle-2 text-medium-emphasis text-uppercase mb-3">Antwort ausstehend</div>
       <div class="d-flex flex-column ga-3">
         <EventCard
-          v-for="event in upcomingEvents"
+          v-for="event in pendingEvents"
           :key="event.id"
           :event="event"
           :expanded="isExpanded(event.id)"
@@ -145,7 +159,24 @@ onMounted(loadEvents)
       </div>
     </div>
 
-    <div v-else-if="!showForm" class="text-center text-medium-emphasis pa-8">
+    <!-- Upcoming (answered) -->
+    <div v-if="answeredEvents.length" class="mb-6">
+      <div class="text-subtitle-2 text-medium-emphasis text-uppercase mb-3">Anstehend</div>
+      <div class="d-flex flex-column ga-3">
+        <EventCard
+          v-for="event in answeredEvents"
+          :key="event.id"
+          :event="event"
+          :expanded="isExpanded(event.id)"
+          @toggle="toggleExpand(event.id)"
+          @respond="respond(event.id, $event)"
+          @edit="startEdit(event)"
+          @delete="deleteEvent(event.id)"
+        />
+      </div>
+    </div>
+
+    <div v-if="!upcomingEvents.length && !showForm" class="text-center text-medium-emphasis pa-8">
       Keine anstehenden Events.
     </div>
 
