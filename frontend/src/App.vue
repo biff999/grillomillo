@@ -15,7 +15,7 @@ onMounted(() => {
 const navItems = [
   { title: 'Kalender', to: '/calendar', icon: 'mdi-calendar' },
   { title: 'Galerie', to: '/gallery', icon: 'mdi-image-multiple' },
-  { title: 'Verkostungen', to: '/voting', icon: 'mdi-glass-wine' },
+  { title: 'Tastings', to: '/voting', icon: 'mdi-glass-wine' },
   { title: 'Regeln', to: '/rules', icon: 'mdi-book-open-variant' },
   { title: 'Mitglieder', to: '/members', icon: 'mdi-account-group' },
   { title: 'Konto', to: '/account', icon: 'mdi-account-cog' },

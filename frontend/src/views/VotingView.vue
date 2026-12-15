@@ -45,7 +45,7 @@ async function createTasting() {
     showForm.value = false
     router.push({ name: 'tasting-detail', params: { id: data.id } })
   } catch {
-    error.value = 'Verkostung konnte nicht erstellt werden.'
+    error.value = 'Tasting konnte nicht erstellt werden.'
   } finally {
     saving.value = false
   }
@@ -65,9 +65,9 @@ onMounted(loadTastings)
 <template>
   <div>
     <div class="d-flex justify-space-between align-center mb-4 flex-wrap ga-2">
-      <h2 class="text-h5 font-weight-bold">Verkostungen</h2>
+      <h2 class="text-h5 font-weight-bold">Tastings</h2>
       <v-btn color="primary" prepend-icon="mdi-plus" @click="showForm = !showForm">
-        {{ showForm ? 'Abbrechen' : 'Neue Verkostung' }}
+        {{ showForm ? 'Abbrechen' : 'Neues Tasting' }}
       </v-btn>
     </div>
 
@@ -75,7 +75,7 @@ onMounted(loadTastings)
       <v-form @submit.prevent="createTasting" class="d-flex flex-column flex-sm-row ga-2">
         <v-text-field
           v-model="formName"
-          label="Name der Verkostung"
+          label="Name des Tasting"
           prepend-inner-icon="mdi-glass-wine"
           hide-details
           density="comfortable"
@@ -89,7 +89,7 @@ onMounted(loadTastings)
     </v-card>
 
     <div v-if="tastings.length === 0 && !showForm" class="text-center text-medium-emphasis pa-8">
-      Noch keine Verkostungen vorhanden.
+      Noch keine Tastings vorhanden.
     </div>
 
     <div class="d-flex flex-column ga-3">

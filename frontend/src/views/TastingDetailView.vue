@@ -110,7 +110,7 @@ async function loadTasting() {
       }
     }
   } catch {
-    error.value = 'Verkostung konnte nicht geladen werden.'
+    error.value = 'Tasting konnte nicht geladen werden.'
   } finally {
     loading.value = false
   }
@@ -222,7 +222,7 @@ onMounted(loadTasting)
 
       <!-- Join -->
       <v-card v-if="!isParticipant && !isLocked" class="mb-4 pa-4 text-center">
-        <p class="text-medium-emphasis mb-3">Du nimmst noch nicht an dieser Verkostung teil.</p>
+        <p class="text-medium-emphasis mb-3">Du nimmst noch nicht an diesem Tasting teil.</p>
         <v-btn color="primary" prepend-icon="mdi-account-plus" @click="joinTasting">Teilnehmen</v-btn>
       </v-card>
 
