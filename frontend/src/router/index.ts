@@ -73,13 +73,23 @@ const router = createRouter({
       component: () => import('@/views/MembersView.vue'),
       meta: { requiresAuth: true, requiresAdmin: true },
     },
+    {
+      path: '/backups',
+      name: 'backups',
+      component: () => import('@/views/BackupView.vue'),
+      meta: { requiresAuth: true, requiresAdmin: true },
+    },
   ],
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const auth = useAuthStore()
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     return { name: 'login' }
+  }
+  // On a page reload the user isn't loaded yet; the role is needed for admin routes.
+  if (to.meta.requiresAdmin && auth.isAuthenticated && !auth.user) {
+    await auth.fetchMe()
   }
   if (to.meta.requiresAdmin && !auth.isAdmin) {
     return { name: 'home' }

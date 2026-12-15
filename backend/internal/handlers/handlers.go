@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/biff999/grillomillo/backend/internal/auth"
+	"github.com/biff999/grillomillo/backend/internal/backup"
 	"github.com/biff999/grillomillo/backend/internal/db"
 	"github.com/biff999/grillomillo/backend/internal/email"
 	"github.com/biff999/grillomillo/backend/internal/gallery"
@@ -24,10 +25,11 @@ type Handler struct {
 	emailSender  *email.Sender
 	baseURL      string
 	dataDir      string
+	backup       *backup.Service
 }
 
-func New(database *sql.DB, tokenService *auth.TokenService, emailSender *email.Sender, baseURL, dataDir string) *Handler {
-	return &Handler{db: database, tokenService: tokenService, emailSender: emailSender, baseURL: baseURL, dataDir: dataDir}
+func New(database *sql.DB, tokenService *auth.TokenService, emailSender *email.Sender, backupService *backup.Service, baseURL, dataDir string) *Handler {
+	return &Handler{db: database, tokenService: tokenService, emailSender: emailSender, backup: backupService, baseURL: baseURL, dataDir: dataDir}
 }
 
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {

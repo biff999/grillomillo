@@ -79,6 +79,7 @@ const navItems = computed(() => {
   ]
   if (auth.isAdmin) {
     items.push({ title: 'Mitglieder', to: '/members', icon: 'mdi-account-group' })
+    items.push({ title: 'Backups', to: '/backups', icon: 'mdi-cloud-upload' })
   }
   items.push({ title: 'Konto', to: '/account', icon: 'mdi-account-cog' })
   return items

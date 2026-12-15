@@ -55,6 +55,7 @@ Die `.env`-Datei öffnen und **alle** Werte setzen:
 | `SMTP_PASSWORD` | SMTP-Passwort |
 | `SMTP_FROM` | Absender-Adresse für E-Mails |
 | `VITE_API_URL` | Öffentliche API-URL, z.B. `https://grillomillo.de/api` |
+| `BACKUP_ENCRYPTION_KEY` | Verschlüsselt den Backblaze-Schlüssel in der Datenbank (z.B. `openssl rand -hex 32`). Bei Änderung muss der Application Key in der App neu eingegeben werden. |
 
 ### 4. Domain konfigurieren
 
@@ -137,7 +138,38 @@ Bei größeren Updates empfiehlt es sich, vorher ein Backup zu erstellen (siehe 
 
 ## Backups
 
-### Backup erstellen
+### Automatische Backups zu Backblaze B2
+
+Admins finden im Menü den Punkt **Backups**. Dort wird ein Backblaze-B2-Bucket hinterlegt; das Backend sichert dann einmal pro Woche (Wochentag und Uhrzeit einstellbar, deutsche Zeit) und löscht ältere Backups über der eingestellten Anzahl. Schlägt ein automatisches Backup fehl, bekommen alle Admins eine E-Mail.
+
+Einrichtung bei Backblaze:
+
+1. Bucket anlegen (privat). Unter *Bucket Settings* den **Endpoint** notieren, z.B. `s3.eu-central-003.backblazeb2.com`.
+2. Unter *Application Keys* einen Key anlegen, beschränkt auf diesen Bucket, mit **Read and Write**. `keyID` und `applicationKey` in der App eintragen (der Application Key wird nur einmal angezeigt).
+3. In der App „Verbindung testen“, dann „Speichern“ und einmal „Jetzt sichern“.
+
+Jedes Backup ist ein Archiv `grillomillo-backup-JJJJMMTT-HHMMSS.tar.gz` mit:
+
+- `database.sql` – kompletter `pg_dump` (mit `DROP … IF EXISTS`, kann direkt eingespielt werden)
+- `data/` – Inhalt des Backend-Datenverzeichnisses (Galerie-Vorschaubilder)
+
+Beim Löschen alter Backups werden alle Dateiversionen in B2 entfernt, es bleiben also keine versteckten Versionen liegen, die Speicher kosten.
+
+**Wiederherstellen aus B2:** Archiv in der Backblaze-Weboberfläche herunterladen und auf den Server kopieren, dann:
+
+```bash
+tar -xzf grillomillo-backup-20261215-030000.tar.gz
+
+# Datenbank einspielen (überschreibt alle aktuellen Daten!)
+cat database.sql | docker compose -f docker-compose.prod.yml exec -T db \
+  psql -U grillomillo grillomillo
+
+# Vorschaubilder zurückkopieren und Backend neu starten
+docker compose -f docker-compose.prod.yml cp data/. backend:/app/data/
+docker compose -f docker-compose.prod.yml restart backend
+```
+
+### Manuelles Backup erstellen
 
 ```bash
 docker compose -f docker-compose.prod.yml exec db \

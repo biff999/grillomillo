@@ -102,6 +102,33 @@ func Migrate(db *sql.DB) error {
 		-- Track which birthday events were auto-generated so we can clean up
 		ALTER TABLE events ADD COLUMN IF NOT EXISTS birthday_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE;
 		ALTER TABLE events ADD COLUMN IF NOT EXISTS birthday_notified_at TIMESTAMPTZ;
+
+		-- Offsite backups to Backblaze B2 (S3-compatible API)
+		CREATE TABLE IF NOT EXISTS backup_settings (
+			id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+			enabled BOOLEAN NOT NULL DEFAULT FALSE,
+			endpoint TEXT NOT NULL DEFAULT '',
+			bucket TEXT NOT NULL DEFAULT '',
+			prefix TEXT NOT NULL DEFAULT 'grillomillo/',
+			key_id TEXT NOT NULL DEFAULT '',
+			app_key_enc TEXT NOT NULL DEFAULT '',
+			retention INTEGER NOT NULL DEFAULT 4,
+			weekday INTEGER NOT NULL DEFAULT 0,
+			hour INTEGER NOT NULL DEFAULT 3,
+			updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		);
+		INSERT INTO backup_settings (id) VALUES (1) ON CONFLICT DO NOTHING;
+
+		CREATE TABLE IF NOT EXISTS backup_runs (
+			id SERIAL PRIMARY KEY,
+			trigger TEXT NOT NULL,
+			status TEXT NOT NULL,
+			started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			finished_at TIMESTAMPTZ,
+			object_key TEXT,
+			size_bytes BIGINT,
+			error TEXT
+		);
 	`)
 	return err
 }

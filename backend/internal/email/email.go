@@ -125,3 +125,20 @@ Bis bald!`, resetURL)
 	}
 	return nil
 }
+
+func (s *Sender) SendBackupFailed(toEmail, userName, errMsg string) error {
+	subject := "Backup fehlgeschlagen – Grillomillo"
+	body := fmt.Sprintf(`Hey %s!
+
+Das wöchentliche Backup von Grillomillo ist fehlgeschlagen:
+
+%s
+
+Bitte prüfe die Backup-Einstellungen in der App und starte das Backup bei Bedarf manuell.`, userName, errMsg)
+
+	msg := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s",
+		s.cfg.From, toEmail, subject, body)
+
+	addr := fmt.Sprintf("%s:%s", s.cfg.Host, s.cfg.Port)
+	return smtp.SendMail(addr, s.auth, s.cfg.From, []string{toEmail}, []byte(msg))
+}

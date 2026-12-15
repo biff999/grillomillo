@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/biff999/grillomillo/backend/internal/auth"
+	"github.com/biff999/grillomillo/backend/internal/backup"
 	"github.com/biff999/grillomillo/backend/internal/db"
 	"github.com/biff999/grillomillo/backend/internal/email"
 	"github.com/biff999/grillomillo/backend/internal/handlers"
@@ -55,9 +56,18 @@ func main() {
 	scheduler.StartEventReminders(database, emailSender)
 	scheduler.StartBirthdaySync(database, emailSender)
 
+	backupService, err := backup.NewService(database, emailSender, os.Getenv("DATABASE_URL"), dataDir, os.Getenv("BACKUP_ENCRYPTION_KEY"))
+	if err != nil {
+		log.Fatalf("failed to initialize backup service: %v", err)
+	}
+	if !backupService.EncryptionAvailable() {
+		log.Println("WARNING: BACKUP_ENCRYPTION_KEY is not set, Backblaze credentials cannot be stored")
+	}
+	backupService.StartScheduler()
+
 	mux := http.NewServeMux()
 
-	h := handlers.New(database, tokenService, emailSender, baseURL, dataDir)
+	h := handlers.New(database, tokenService, emailSender, backupService, baseURL, dataDir)
 
 	// Serve cached thumbnails
 	mux.Handle("GET /api/thumbnails/", http.StripPrefix("/api/thumbnails/", http.FileServer(http.Dir(dataDir+"/thumbnails"))))
@@ -97,6 +107,12 @@ func main() {
 	mux.Handle("PUT /api/rules", protected(http.HandlerFunc(h.UpdateRules)))
 	mux.Handle("GET /api/notifications/preferences", protected(http.HandlerFunc(h.GetNotificationPreferences)))
 	mux.Handle("PUT /api/notifications/preferences", protected(http.HandlerFunc(h.UpdateNotificationPreferences)))
+	mux.Handle("GET /api/admin/backup", protected(http.HandlerFunc(h.GetBackupOverview)))
+	mux.Handle("PUT /api/admin/backup/settings", protected(http.HandlerFunc(h.UpdateBackupSettings)))
+	mux.Handle("POST /api/admin/backup/test", protected(http.HandlerFunc(h.TestBackupConnection)))
+	mux.Handle("POST /api/admin/backup/run", protected(http.HandlerFunc(h.StartBackup)))
+	mux.Handle("GET /api/admin/backup/status", protected(http.HandlerFunc(h.GetBackupStatus)))
+	mux.Handle("GET /api/admin/backup/remote", protected(http.HandlerFunc(h.ListRemoteBackups)))
 
 	port := os.Getenv("PORT")
 	if port == "" {
