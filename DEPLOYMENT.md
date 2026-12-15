@@ -30,6 +30,7 @@ sudo apt install git
 ### 2. Repository klonen
 
 ```bash
+cd /opt
 git clone https://github.com/biff999/grillomillo.git
 cd grillomillo
 ```
@@ -86,6 +87,12 @@ meine-domain.de {
         reverse_proxy frontend:80
     }
 }
+```
+
+Nach Änderungen am `Caddyfile` muss der Caddy-Container neu gestartet werden:
+
+```bash
+docker compose -f docker-compose.prod.yml restart caddy
 ```
 
 ### 5. Starten
@@ -189,13 +196,13 @@ crontab -e
 Folgende Zeile hinzufügen:
 
 ```
-0 3 * * * cd /root/grillomillo && docker compose -f docker-compose.prod.yml exec -T db pg_dump -U grillomillo grillomillo > /root/backups/grillomillo_$(date +\%Y\%m\%d).sql && find /root/backups -name "grillomillo_*.sql" -mtime +30 -delete
+0 3 * * * cd /opt/grillomillo && docker compose -f docker-compose.prod.yml exec -T db pg_dump -U grillomillo grillomillo > /opt/backups/grillomillo_$(date +\%Y\%m\%d).sql && find /opt/backups -name "grillomillo_*.sql" -mtime +30 -delete
 ```
 
 Das Backup-Verzeichnis muss vorher erstellt werden:
 
 ```bash
-mkdir -p /root/backups
+mkdir -p /opt/backups
 ```
 
 ### Backup wiederherstellen
@@ -222,8 +229,8 @@ docker compose -f docker-compose.prod.yml restart backend
 
 ```bash
 # Vom VPS herunterladen
-scp root@<VPS-IP>:/root/backups/grillomillo_20261215.sql ./
+scp root@<VPS-IP>:/opt/backups/grillomillo_20261215.sql ./
 
 # Auf den VPS hochladen
-scp grillomillo_20261215.sql root@<VPS-IP>:/root/grillomillo/
+scp grillomillo_20261215.sql root@<VPS-IP>:/opt/grillomillo/
 ```
