@@ -18,7 +18,6 @@ interface Gallery {
 const galleries = ref<Gallery[]>([])
 const showForm = ref(false)
 
-// Form state
 const formUrl = ref('')
 const formName = ref('')
 const formThumbnail = ref('')
@@ -30,7 +29,6 @@ const fetching = ref(false)
 const saving = ref(false)
 const error = ref('')
 
-// Tag editing state for existing galleries
 const editingTagsId = ref<number | null>(null)
 const editTags = ref<string[]>([])
 const editTagInput = ref('')
@@ -70,8 +68,8 @@ function addFormTag() {
   formTagInput.value = ''
 }
 
-function removeFormTag(index: number) {
-  formTags.value.splice(index, 1)
+function removeFormTag(tag: string) {
+  formTags.value = formTags.value.filter((t) => t !== tag)
 }
 
 async function saveGallery() {
@@ -125,8 +123,8 @@ function addEditTag() {
   editTagInput.value = ''
 }
 
-function removeEditTag(index: number) {
-  editTags.value.splice(index, 1)
+function removeEditTag(tag: string) {
+  editTags.value = editTags.value.filter((t) => t !== tag)
 }
 
 async function saveEditTags() {
@@ -172,555 +170,167 @@ onMounted(fetchGalleries)
 
 <template>
   <div>
-    <div class="page-header">
-      <h2>Galerie</h2>
-      <button v-if="auth.isAdmin && !showForm" class="btn-add" @click="showForm = true">
-        + Galerie hinzufügen
-      </button>
+    <div class="d-flex justify-space-between align-center mb-4 flex-wrap ga-2">
+      <h2 class="text-h5 font-weight-bold">Galerie</h2>
+      <v-btn v-if="auth.isAdmin && !showForm" color="primary" prepend-icon="mdi-plus" @click="showForm = true">
+        Galerie hinzufügen
+      </v-btn>
     </div>
 
     <!-- Admin add form -->
-    <div v-if="auth.isAdmin && showForm" class="add-form">
-      <h3>Neue Galerie hinzufügen</h3>
+    <v-card v-if="auth.isAdmin && showForm" class="mb-6 pa-4">
+      <v-card-title class="px-0 pt-0">Neue Galerie hinzufügen</v-card-title>
 
-      <div class="fetch-row">
-        <input
+      <div class="d-flex flex-column flex-sm-row ga-2 mb-4">
+        <v-text-field
           v-model="formUrl"
+          label="Link zur Galerie"
           type="url"
-          placeholder="Link zur Galerie einfügen"
-          required
+          prepend-inner-icon="mdi-link"
+          hide-details
+          density="comfortable"
         />
-        <button @click="fetchMetadata" :disabled="fetching || !formUrl">
-          {{ fetching ? 'Wird abgerufen...' : 'Abrufen' }}
-        </button>
+        <v-btn
+          variant="tonal"
+          :loading="fetching"
+          :disabled="!formUrl"
+          @click="fetchMetadata"
+          class="align-self-start"
+        >
+          Abrufen
+        </v-btn>
       </div>
 
-      <!-- Preview after fetch -->
-      <div v-if="formName || formThumbnail" class="preview">
-        <img
+      <div v-if="formName || formThumbnail" class="d-flex flex-column flex-sm-row ga-4 mb-4">
+        <v-img
           v-if="formThumbnail"
           :src="formThumbnail"
-          alt="Vorschau"
-          class="preview-img"
+          max-height="200"
+          max-width="300"
+          cover
+          rounded="md"
         />
-        <div class="preview-fields">
-          <label>
-            Titel
-            <input v-model="formName" type="text" placeholder="Titel der Galerie" />
-          </label>
-          <label>
-            Vorschaubild-URL
-            <input v-model="formThumbnail" type="url" placeholder="URL zum Vorschaubild" />
-          </label>
-          <label>
-            Datum der Galerie
-            <input v-model="formDate" type="date" required />
-          </label>
-          <label>
-            Tags
-            <div class="tag-input-row">
-              <input
-                v-model="formTagInput"
-                type="text"
-                placeholder="Tag eingeben"
-                @keydown.enter.prevent="addFormTag"
-              />
-              <button type="button" class="btn-tag-add" @click="addFormTag">+</button>
-            </div>
-          </label>
-          <div v-if="formTags.length" class="tag-list">
-            <span v-for="(tag, i) in formTags" :key="i" class="tag">
+        <div class="flex-grow-1 d-flex flex-column ga-2">
+          <v-text-field v-model="formName" label="Titel" hide-details density="comfortable" />
+          <v-text-field v-model="formThumbnail" label="Vorschaubild-URL" hide-details density="comfortable" />
+          <v-text-field v-model="formDate" label="Datum der Galerie" type="date" hide-details density="comfortable" />
+          <div class="d-flex ga-2 align-center">
+            <v-text-field
+              v-model="formTagInput"
+              label="Tag eingeben"
+              hide-details
+              density="comfortable"
+              @keydown.enter.prevent="addFormTag"
+            />
+            <v-btn icon="mdi-plus" size="small" variant="tonal" @click="addFormTag" />
+          </div>
+          <div v-if="formTags.length" class="d-flex flex-wrap ga-1">
+            <v-chip
+              v-for="tag in formTags"
+              :key="tag"
+              closable
+              size="small"
+              @click:close="removeFormTag(tag)"
+            >
               {{ tag }}
-              <button class="tag-remove" @click="removeFormTag(i)">&times;</button>
-            </span>
+            </v-chip>
           </div>
         </div>
       </div>
 
-      <p v-if="error" class="error">{{ error }}</p>
+      <v-alert v-if="error" type="error" density="compact" class="mb-4">{{ error }}</v-alert>
 
-      <div class="form-actions">
-        <button class="btn-save" @click="saveGallery" :disabled="saving || !formUrl || !formDate">
-          {{ saving ? 'Wird gespeichert...' : 'Speichern' }}
-        </button>
-        <button class="btn-cancel" @click="resetForm">Abbrechen</button>
+      <div class="d-flex ga-2">
+        <v-btn color="primary" :loading="saving" :disabled="!formUrl || !formDate" @click="saveGallery">
+          Speichern
+        </v-btn>
+        <v-btn variant="text" @click="resetForm">Abbrechen</v-btn>
       </div>
-    </div>
+    </v-card>
 
     <!-- Gallery grid -->
-    <div v-if="galleries.length" class="gallery-grid">
-      <div v-for="gallery in galleries" :key="gallery.id" class="gallery-card">
-        <a :href="gallery.external_url" target="_blank" rel="noopener" class="card-link">
-          <div class="card-img-wrapper">
-            <img
+    <v-row v-if="galleries.length">
+      <v-col v-for="gallery in galleries" :key="gallery.id" cols="12" sm="6" lg="4">
+        <v-card class="gallery-card">
+          <a :href="gallery.external_url" target="_blank" rel="noopener" class="text-decoration-none">
+            <v-img
               v-if="gallery.thumbnail_url"
               :src="gallery.thumbnail_url"
               :alt="gallery.name"
-              class="card-img"
+              height="180"
+              cover
             />
-            <div v-else class="card-img-placeholder"></div>
-          </div>
-          <div class="card-body">
-            <div class="card-title">{{ gallery.name }}</div>
-            <div class="card-date">{{ formatDate(gallery.source_created_at) }}</div>
-            <div v-if="parseTags(gallery.tags).length" class="card-tags">
-              <span v-for="tag in parseTags(gallery.tags)" :key="tag" class="tag tag-display">
+            <div v-else class="bg-surface-variant" style="height: 180px" />
+            <v-card-item>
+              <v-card-title class="text-body-1 font-weight-medium">{{ gallery.name }}</v-card-title>
+              <v-card-subtitle>{{ formatDate(gallery.source_created_at) }}</v-card-subtitle>
+            </v-card-item>
+            <v-card-text v-if="parseTags(gallery.tags).length" class="pt-0">
+              <v-chip v-for="tag in parseTags(gallery.tags)" :key="tag" size="x-small" class="mr-1 mb-1">
                 {{ tag }}
-              </span>
+              </v-chip>
+            </v-card-text>
+          </a>
+
+          <!-- Inline tag editing -->
+          <v-card-text v-if="auth.isAdmin && editingTagsId === gallery.id" @click.stop>
+            <div class="d-flex ga-2 align-center mb-2">
+              <v-text-field
+                v-model="editTagInput"
+                label="Tag eingeben"
+                hide-details
+                density="compact"
+                @keydown.enter.prevent="addEditTag"
+              />
+              <v-btn icon="mdi-plus" size="x-small" variant="tonal" @click="addEditTag" />
             </div>
-          </div>
-        </a>
+            <div v-if="editTags.length" class="d-flex flex-wrap ga-1 mb-2">
+              <v-chip
+                v-for="tag in editTags"
+                :key="tag"
+                closable
+                size="small"
+                @click:close="removeEditTag(tag)"
+              >
+                {{ tag }}
+              </v-chip>
+            </div>
+            <div class="d-flex ga-2">
+              <v-btn size="small" color="primary" @click="saveEditTags">Speichern</v-btn>
+              <v-btn size="small" variant="text" @click="cancelEditTags">Abbrechen</v-btn>
+            </div>
+          </v-card-text>
 
-        <!-- Tag editing inline (admin) -->
-        <div v-if="auth.isAdmin && editingTagsId === gallery.id" class="card-tag-edit" @click.stop>
-          <div class="tag-input-row">
-            <input
-              v-model="editTagInput"
-              type="text"
-              placeholder="Tag eingeben"
-              @keydown.enter.prevent="addEditTag"
+          <!-- Admin actions -->
+          <v-card-actions v-if="auth.isAdmin">
+            <v-btn
+              v-if="editingTagsId !== gallery.id"
+              icon="mdi-tag-outline"
+              size="small"
+              variant="text"
+              @click.prevent="startEditTags(gallery)"
+              title="Tags bearbeiten"
             />
-            <button type="button" class="btn-tag-add" @click="addEditTag">+</button>
-          </div>
-          <div v-if="editTags.length" class="tag-list">
-            <span v-for="(tag, i) in editTags" :key="i" class="tag">
-              {{ tag }}
-              <button class="tag-remove" @click="removeEditTag(i)">&times;</button>
-            </span>
-          </div>
-          <div class="tag-edit-actions">
-            <button class="btn-save-sm" @click="saveEditTags">Speichern</button>
-            <button class="btn-cancel-sm" @click="cancelEditTags">Abbrechen</button>
-          </div>
-        </div>
+            <v-spacer />
+            <v-btn
+              icon="mdi-delete-outline"
+              size="small"
+              variant="text"
+              color="error"
+              @click.prevent="deleteGallery(gallery.id)"
+              title="Löschen"
+            />
+          </v-card-actions>
+        </v-card>
+      </v-col>
+    </v-row>
 
-        <!-- Admin actions -->
-        <div v-if="auth.isAdmin" class="card-actions">
-          <button
-            v-if="editingTagsId !== gallery.id"
-            class="card-action-btn"
-            @click.prevent="startEditTags(gallery)"
-            title="Tags bearbeiten"
-          >
-            #
-          </button>
-          <button
-            class="card-action-btn card-delete"
-            @click.prevent="deleteGallery(gallery.id)"
-            title="Löschen"
-          >
-            &times;
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <p v-else class="empty">Noch keine Galerien vorhanden.</p>
+    <p v-else class="text-medium-emphasis">Noch keine Galerien vorhanden.</p>
   </div>
 </template>
 
 <style scoped>
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-xl);
-  flex-wrap: wrap;
-  gap: var(--space-md);
-}
-
-.page-header h2 {
-  margin: 0;
-}
-
-.btn-add {
-  padding: var(--space-sm) var(--space-lg);
-  background: var(--color-btn-bg);
-  color: var(--color-btn-text);
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-family: var(--font-family);
-  font-weight: var(--font-weight-semibold);
-  font-size: var(--font-size-sm);
-}
-
-.btn-add:hover {
-  background: var(--color-btn-bg-hover);
-}
-
-/* Add form */
-.add-form {
-  background: var(--color-bg-surface);
-  padding: var(--space-lg);
-  border-radius: var(--radius-lg);
-  margin-bottom: var(--space-2xl);
-}
-
-.add-form h3 {
-  margin: 0 0 var(--space-lg);
-}
-
-.fetch-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-.fetch-row input {
-  padding: var(--space-md);
-  border: 1px solid var(--color-input-border);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-base);
-  font-family: var(--font-family);
-  background: var(--color-input-bg);
-  color: var(--color-input-text);
-}
-
-.fetch-row button {
-  padding: var(--space-md);
-  background: var(--color-bg-hover);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-family: var(--font-family);
-  font-weight: var(--font-weight-semibold);
-}
-
-.fetch-row button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* Preview */
-.preview {
-  margin-top: var(--space-lg);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-lg);
-}
-
-.preview-img {
-  width: 100%;
-  max-height: 200px;
-  object-fit: cover;
-  border-radius: var(--radius-md);
-}
-
-.preview-fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
-.preview-fields label {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}
-
-.preview-fields input {
-  padding: var(--space-md);
-  border: 1px solid var(--color-input-border);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-base);
-  font-family: var(--font-family);
-  background: var(--color-input-bg);
-  color: var(--color-input-text);
-}
-
-/* Tag input */
-.tag-input-row {
-  display: flex;
-  gap: var(--space-xs);
-}
-
-.tag-input-row input {
-  flex: 1;
-  padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--color-input-border);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-sm);
-  font-family: var(--font-family);
-  background: var(--color-input-bg);
-  color: var(--color-input-text);
-}
-
-.btn-tag-add {
-  padding: var(--space-sm) var(--space-md);
-  background: var(--color-bg-hover);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-size: var(--font-size-base);
-  font-family: var(--font-family);
-  line-height: 1;
-}
-
-.tag-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-  margin-top: var(--space-xs);
-}
-
-.tag {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  background: var(--color-bg-hover);
-  color: var(--color-text);
-  padding: var(--space-xs) var(--space-sm);
-  border-radius: var(--radius-sm);
-  font-size: var(--font-size-xs);
-}
-
-.tag-display {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.tag-remove {
-  background: none;
-  border: none;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  font-size: var(--font-size-sm);
-  padding: 0;
-  line-height: 1;
-}
-
-.tag-remove:hover {
-  color: var(--color-error);
-}
-
-.error {
-  color: var(--color-error);
-  margin: var(--space-sm) 0 0;
-}
-
-.form-actions {
-  display: flex;
-  gap: var(--space-sm);
-  margin-top: var(--space-lg);
-}
-
-.btn-save {
-  padding: var(--space-md) var(--space-xl);
-  background: var(--color-btn-bg);
-  color: var(--color-btn-text);
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-family: var(--font-family);
-  font-weight: var(--font-weight-semibold);
-}
-
-.btn-save:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.btn-save:hover:not(:disabled) {
-  background: var(--color-btn-bg-hover);
-}
-
-.btn-cancel {
-  padding: var(--space-md) var(--space-xl);
-  background: none;
-  color: var(--color-text-muted);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-family: var(--font-family);
-}
-
-.btn-cancel:hover {
-  color: var(--color-text);
-  border-color: var(--color-border-hover);
-}
-
-/* Gallery grid */
-.gallery-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-lg);
-}
-
-.gallery-card {
-  position: relative;
-  background: var(--color-bg-surface);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-
-.card-link {
-  display: block;
-  text-decoration: none;
-  color: var(--color-text);
-  transition: transform 0.15s, box-shadow 0.15s;
-}
-
-.gallery-card:hover .card-link {
-  box-shadow: var(--shadow-card);
-}
-
-.card-img-wrapper {
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-}
-
-.card-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.card-img-placeholder {
-  width: 100%;
-  height: 100%;
-  background: var(--color-bg-hover);
-}
-
-.card-body {
-  padding: var(--space-md) var(--space-lg);
-}
-
-.card-title {
-  font-weight: var(--font-weight-semibold);
-  font-size: var(--font-size-base);
-  margin-bottom: var(--space-xs);
-}
-
-.card-date {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}
-
-.card-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-  margin-top: var(--space-sm);
-}
-
-/* Admin actions */
-.card-actions {
-  position: absolute;
-  top: var(--space-sm);
-  right: var(--space-sm);
-  display: flex;
-  gap: var(--space-xs);
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-
-.gallery-card:hover .card-actions {
-  opacity: 1;
-}
-
-.card-action-btn {
-  background: rgba(0, 0, 0, 0.6);
-  color: #fff;
-  border: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  font-size: var(--font-size-base);
-  line-height: 1;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.card-action-btn:hover {
-  background: rgba(0, 0, 0, 0.8);
-}
-
-/* Inline tag editing */
-.card-tag-edit {
-  padding: var(--space-md) var(--space-lg) var(--space-lg);
-  border-top: 1px solid var(--color-border);
-}
-
-.tag-edit-actions {
-  display: flex;
-  gap: var(--space-sm);
-  margin-top: var(--space-sm);
-}
-
-.btn-save-sm {
-  padding: var(--space-xs) var(--space-md);
-  background: var(--color-btn-bg);
-  color: var(--color-btn-text);
-  border: none;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  font-family: var(--font-family);
-  font-size: var(--font-size-sm);
-}
-
-.btn-save-sm:hover {
-  background: var(--color-btn-bg-hover);
-}
-
-.btn-cancel-sm {
-  padding: var(--space-xs) var(--space-md);
-  background: none;
-  color: var(--color-text-muted);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  font-family: var(--font-family);
-  font-size: var(--font-size-sm);
-}
-
-.btn-cancel-sm:hover {
-  color: var(--color-text);
-}
-
-.empty {
-  color: var(--color-text-muted);
-}
-
-@media (min-width: 640px) {
-  .gallery-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .fetch-row {
-    flex-direction: row;
-  }
-
-  .fetch-row input {
-    flex: 1;
-  }
-
-  .preview {
-    flex-direction: row;
-  }
-
-  .preview-img {
-    width: 240px;
-    max-height: none;
-  }
-
-  .preview-fields {
-    flex: 1;
-  }
-}
-
-@media (min-width: 1024px) {
-  .gallery-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  .add-form {
-    padding: var(--space-xl);
-  }
+.gallery-card a {
+  color: inherit;
 }
 </style>

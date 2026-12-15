@@ -4,7 +4,7 @@ Members-only webapp for a friend group.
 
 ## Tech Stack
 
-- **Frontend:** Vue 3 + TypeScript + Vite (in `frontend/`)
+- **Frontend:** Vue 3 + TypeScript + Vite + Vuetify (MD3) (in `frontend/`)
 - **Backend:** Go with stdlib router (in `backend/`)
 - **Database:** PostgreSQL
 - **Reverse Proxy:** Caddy (auto HTTPS)
@@ -13,9 +13,9 @@ Members-only webapp for a friend group.
 
 ### Frontend
 
-- **Mobile first.** All styles start from the smallest screen and scale up with `min-width` media queries.
-- **Use design tokens.** All colors, spacing, typography, radii, and shadows come from CSS custom properties in `frontend/src/assets/tokens.css`. Never hardcode values that exist as tokens.
-- **Responsive breakpoints** are defined as tokens in `tokens.css`. Use them consistently.
+- **Material Design 3 via Vuetify.** Use Vuetify components (`v-btn`, `v-card`, `v-text-field`, etc.) instead of custom HTML+CSS. Follow MD3 design principles.
+- **Mobile first.** Vuetify handles responsiveness, but always test mobile layouts first.
+- **Vuetify theme** is configured in `frontend/src/plugins/vuetify.ts`. Use theme colors, not hardcoded values.
 - **Centralized API client.** All HTTP calls go through `frontend/src/api.ts`. Never create ad-hoc axios instances.
 - **Auth store** lives in `frontend/src/stores/auth.ts`. Use `useAuthStore()` for auth state.
 - **Logo** is at `frontend/src/assets/logo.svg`. Import it as a URL (`import logoUrl from '@/assets/logo.svg'`).

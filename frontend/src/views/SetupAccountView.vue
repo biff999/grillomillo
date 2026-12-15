@@ -48,121 +48,45 @@ async function handleSetup() {
 </script>
 
 <template>
-  <div class="setup-container">
-    <div class="setup-card">
-      <img :src="logoUrl" alt="Grillomillo" class="logo" />
-      <h1>Willkommen bei Grillomillo!</h1>
-      <p class="subtitle">Richte dein Konto ein, um loszulegen.</p>
-      <form @submit.prevent="handleSetup">
-        <input v-model="name" type="text" placeholder="Dein Name" required />
-        <input
+  <div class="d-flex align-center justify-center" style="min-height: 100vh">
+    <v-card class="pa-6 pa-md-10 text-center" max-width="460" width="100%">
+      <v-avatar :image="logoUrl" size="64" rounded="lg" class="mb-4" />
+      <h1 class="text-h5 font-weight-bold mb-1">Willkommen bei Grillomillo!</h1>
+      <p class="text-body-2 text-medium-emphasis mb-6">
+        Richte dein Konto ein, um loszulegen.
+      </p>
+
+      <v-form @submit.prevent="handleSetup">
+        <v-text-field
+          v-model="name"
+          label="Dein Name"
+          prepend-inner-icon="mdi-account-outline"
+          required
+          class="mb-1"
+        />
+        <v-text-field
           v-model="password"
+          label="Passwort wählen"
           type="password"
-          placeholder="Passwort wählen"
+          prepend-inner-icon="mdi-lock-outline"
           required
+          class="mb-1"
         />
-        <input
+        <v-text-field
           v-model="passwordConfirm"
+          label="Passwort bestätigen"
           type="password"
-          placeholder="Passwort bestätigen"
+          prepend-inner-icon="mdi-lock-check-outline"
           required
+          class="mb-1"
         />
-        <p v-if="error" class="error">{{ error }}</p>
-        <button type="submit" :disabled="loading">
-          {{ loading ? 'Wird eingerichtet...' : 'Konto erstellen' }}
-        </button>
-      </form>
-    </div>
+        <v-alert v-if="error" type="error" density="compact" class="mb-4">
+          {{ error }}
+        </v-alert>
+        <v-btn type="submit" color="primary" size="large" block :loading="loading">
+          Konto erstellen
+        </v-btn>
+      </v-form>
+    </v-card>
   </div>
 </template>
-
-<style scoped>
-.setup-container {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  padding: var(--space-lg);
-}
-
-.setup-card {
-  background: var(--color-bg-raised);
-  border-radius: var(--radius-xl);
-  padding: var(--space-xl);
-  box-shadow: var(--shadow-card);
-  width: 100%;
-  max-width: 420px;
-  text-align: center;
-}
-
-.logo {
-  height: 56px;
-  margin-bottom: var(--space-lg);
-}
-
-h1 {
-  margin: 0 0 var(--space-xs);
-  font-size: var(--font-size-lg);
-}
-
-.subtitle {
-  color: var(--color-text-muted);
-  margin-bottom: var(--space-xl);
-}
-
-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
-input {
-  padding: var(--space-md);
-  border: 1px solid var(--color-input-border);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-base);
-  font-family: var(--font-family);
-  background: var(--color-input-bg);
-  color: var(--color-input-text);
-}
-
-button {
-  padding: var(--space-md);
-  background: var(--color-btn-bg);
-  color: var(--color-btn-text);
-  border: none;
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-base);
-  font-family: var(--font-family);
-  font-weight: var(--font-weight-semibold);
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-button:hover:not(:disabled) {
-  background: var(--color-btn-bg-hover);
-}
-
-.error {
-  color: var(--color-error);
-  margin: 0;
-}
-
-@media (min-width: 768px) {
-  .setup-card {
-    padding: var(--space-3xl);
-  }
-
-  .logo {
-    height: 72px;
-  }
-
-  h1 {
-    font-size: var(--font-size-xl);
-  }
-}
-</style>

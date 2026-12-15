@@ -46,12 +46,10 @@ const tasting = ref<TastingDetail | null>(null)
 const loading = ref(true)
 const error = ref('')
 
-// Add item form
 const newItemName = ref('')
 const newItemPrice = ref('')
 const addingItem = ref(false)
 
-// Vote state: itemId -> score
 const myVotes = ref<Record<number, number>>({})
 const submittingVotes = ref(false)
 
@@ -66,7 +64,11 @@ const sortedItems = computed(() => {
   return [...tasting.value.items].sort((a, b) => a.rank - b.rank)
 })
 
-// Stats: total points per voter
+const scoreOptions = Array.from({ length: 21 }, (_, i) => {
+  const val = i * 0.5
+  return { title: val % 1 === 0 ? val.toString() : val.toFixed(1), value: val }
+})
+
 const voterTotals = computed(() => {
   if (!tasting.value?.items) return []
   const totals: Record<number, { user_name: string; total: number; count: number }> = {}
@@ -76,14 +78,12 @@ const voterTotals = computed(() => {
       if (!totals[vote.user_id]) {
         totals[vote.user_id] = { user_name: vote.user_name, total: 0, count: 0 }
       }
-      totals[vote.user_id].total += vote.score
-      totals[vote.user_id].count++
+      totals[vote.user_id]!.total += vote.score
+      totals[vote.user_id]!.count++
     }
   }
   return Object.values(totals).sort((a, b) => b.total - a.total)
 })
-
-const voterCount = computed(() => tasting.value?.participants.length ?? 0)
 
 const daysLeft = computed(() => {
   if (!tasting.value) return 0
@@ -100,7 +100,6 @@ async function loadTasting() {
       headers: { Authorization: `Bearer ${auth.token}` },
     })
     tasting.value = data
-    // Initialize my votes from existing data
     if (data.items) {
       for (const item of data.items) {
         if (!item.votes) continue
@@ -185,483 +184,179 @@ function formatDate(dateStr: string) {
   })
 }
 
-function scoreLabel(score: number) {
-  return score % 1 === 0 ? score.toString() : score.toFixed(1)
+function getVoteForUser(item: Item, userId: number): string {
+  const vote = item.votes?.find((v) => v.user_id === userId)
+  return vote ? vote.score.toFixed(1) : '–'
 }
 
 onMounted(loadTasting)
 </script>
 
 <template>
-  <div class="detail-page">
-    <div v-if="loading" class="loading">Laden...</div>
-    <div v-else-if="error && !tasting" class="error-text">{{ error }}</div>
+  <div>
+    <div v-if="loading" class="text-center text-medium-emphasis pa-8">Laden...</div>
+    <v-alert v-else-if="error && !tasting" type="error">{{ error }}</v-alert>
+
     <template v-else-if="tasting">
-      <div class="page-header">
+      <div class="d-flex justify-space-between align-start mb-4 flex-wrap ga-2">
         <div>
-          <h2>{{ tasting.name }}</h2>
-          <div class="meta">
-            <span>{{ formatDate(tasting.created_at) }}</span>
-            <span>von {{ tasting.creator_name }}</span>
-            <span v-if="isLocked" class="badge locked">Abgeschlossen</span>
-            <span v-else class="badge open">Noch {{ daysLeft }} {{ daysLeft === 1 ? 'Tag' : 'Tage' }} offen</span>
+          <h2 class="text-h5 font-weight-bold mb-1">{{ tasting.name }}</h2>
+          <div class="d-flex align-center ga-2 flex-wrap">
+            <span class="text-body-2 text-medium-emphasis">
+              {{ formatDate(tasting.created_at) }} · von {{ tasting.creator_name }}
+            </span>
+            <v-chip v-if="isLocked" size="small" variant="tonal">Abgeschlossen</v-chip>
+            <v-chip v-else size="small" color="success" variant="tonal">
+              Noch {{ daysLeft }} {{ daysLeft === 1 ? 'Tag' : 'Tage' }} offen
+            </v-chip>
           </div>
         </div>
-        <router-link to="/voting" class="back-link">&larr; Zurück</router-link>
+        <v-btn variant="text" prepend-icon="mdi-arrow-left" to="/voting" size="small">
+          Zurück
+        </v-btn>
       </div>
 
-      <p v-if="error" class="error-text">{{ error }}</p>
+      <v-alert v-if="error" type="error" density="compact" closable class="mb-4" @click:close="error = ''">
+        {{ error }}
+      </v-alert>
 
-      <!-- Join button -->
-      <div v-if="!isParticipant && !isLocked" class="join-section">
-        <p>Du nimmst noch nicht an dieser Verkostung teil.</p>
-        <button class="btn-primary" @click="joinTasting">Teilnehmen</button>
-      </div>
+      <!-- Join -->
+      <v-card v-if="!isParticipant && !isLocked" class="mb-4 pa-4 text-center">
+        <p class="text-medium-emphasis mb-3">Du nimmst noch nicht an dieser Verkostung teil.</p>
+        <v-btn color="primary" prepend-icon="mdi-account-plus" @click="joinTasting">Teilnehmen</v-btn>
+      </v-card>
 
-      <!-- Add item form (creator only, not locked) -->
-      <form
-        v-if="isCreator && !isLocked"
-        class="add-item-form"
-        @submit.prevent="addItem"
-      >
-        <h3>Artikel hinzufügen</h3>
-        <div class="form-row">
-          <input
+      <!-- Add item (creator) -->
+      <v-card v-if="isCreator && !isLocked" class="mb-4 pa-4">
+        <div class="text-subtitle-2 font-weight-medium mb-2">Artikel hinzufügen</div>
+        <v-form @submit.prevent="addItem" class="d-flex flex-column flex-sm-row ga-2">
+          <v-text-field
             v-model="newItemName"
-            type="text"
-            placeholder="Name (z.B. Riesling 2024)"
-            class="input"
+            label="Name (z.B. Riesling 2024)"
+            hide-details
+            density="compact"
             required
           />
-          <input
+          <v-text-field
             v-model="newItemPrice"
+            label="Preis (optional)"
             type="number"
             step="0.01"
             min="0"
-            placeholder="Preis (optional)"
-            class="input input-price"
+            hide-details
+            density="compact"
+            style="max-width: 140px"
           />
-          <button type="submit" class="btn-primary" :disabled="addingItem || !newItemName.trim()">
-            {{ addingItem ? '...' : '+' }}
-          </button>
-        </div>
-      </form>
+          <v-btn type="submit" icon="mdi-plus" color="primary" size="small" :loading="addingItem" :disabled="!newItemName.trim()" />
+        </v-form>
+      </v-card>
 
-      <!-- Items & voting -->
-      <div v-if="tasting.items && tasting.items.length > 0" class="items-section">
-        <h3>Artikel &amp; Bewertungen</h3>
-
-        <div class="items-table-wrapper">
-          <table class="items-table">
+      <!-- Items table -->
+      <v-card v-if="tasting.items && tasting.items.length > 0" class="mb-4">
+        <div class="text-subtitle-1 font-weight-medium pa-4 pb-0">Artikel &amp; Bewertungen</div>
+        <div style="overflow-x: auto">
+          <v-table density="compact">
             <thead>
               <tr>
-                <th class="col-rank">#</th>
-                <th class="col-name">Artikel</th>
-                <th class="col-price">Preis</th>
-                <th class="col-avg">⌀</th>
+                <th>#</th>
+                <th>Artikel</th>
+                <th class="d-none d-sm-table-cell">Preis</th>
+                <th class="text-center">⌀</th>
                 <th
                   v-for="p in tasting.participants"
                   :key="p.user_id"
-                  class="col-voter"
+                  class="text-center"
                 >
                   {{ p.user_name.split(' ')[0] }}
                 </th>
-                <th v-if="isCreator && !isLocked" class="col-actions"></th>
+                <th v-if="isCreator && !isLocked"></th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="item in sortedItems" :key="item.id">
-                <td class="col-rank rank-cell">{{ item.rank }}</td>
-                <td class="col-name">{{ item.name }}</td>
-                <td class="col-price">{{ item.price ? `${item.price.toFixed(2)} €` : '–' }}</td>
-                <td class="col-avg avg-cell">{{ item.avg_score.toFixed(1) }}</td>
-                <td
-                  v-for="p in tasting.participants"
-                  :key="p.user_id"
-                  class="col-voter"
-                >
-                  <template v-if="p.user_id === auth.user?.id && isParticipant && !isLocked">
-                    <select
-                      :value="myVotes[item.id] ?? ''"
-                      class="score-select"
-                      @change="myVotes[item.id] = parseFloat(($event.target as HTMLSelectElement).value)"
-                    >
-                      <option value="" disabled>–</option>
-                      <option
-                        v-for="s in Array.from({ length: 21 }, (_, i) => i * 0.5)"
-                        :key="s"
-                        :value="s"
-                      >
-                        {{ scoreLabel(s) }}
-                      </option>
-                    </select>
-                  </template>
-                  <template v-else>
-                    {{ item.votes?.find((v) => v.user_id === p.user_id)?.score?.toFixed(1) ?? '–' }}
-                  </template>
+                <td class="text-medium-emphasis font-weight-bold">{{ item.rank }}</td>
+                <td>{{ item.name }}</td>
+                <td class="d-none d-sm-table-cell text-medium-emphasis">
+                  {{ item.price ? `${item.price.toFixed(2)} €` : '–' }}
                 </td>
-                <td v-if="isCreator && !isLocked" class="col-actions">
-                  <button class="btn-icon" title="Entfernen" @click="removeItem(item.id)">×</button>
+                <td class="text-center font-weight-bold" style="color: rgb(var(--v-theme-primary))">
+                  {{ item.avg_score.toFixed(1) }}
+                </td>
+                <td v-for="p in tasting.participants" :key="p.user_id" class="text-center">
+                  <v-select
+                    v-if="p.user_id === auth.user?.id && isParticipant && !isLocked"
+                    :model-value="myVotes[item.id]"
+                    :items="scoreOptions"
+                    density="compact"
+                    variant="plain"
+                    hide-details
+                    style="max-width: 70px; display: inline-flex"
+                    @update:model-value="myVotes[item.id] = $event"
+                  />
+                  <span v-else>{{ getVoteForUser(item, p.user_id) }}</span>
+                </td>
+                <td v-if="isCreator && !isLocked">
+                  <v-btn icon="mdi-close" size="x-small" variant="text" color="error" @click="removeItem(item.id)" />
                 </td>
               </tr>
             </tbody>
-          </table>
+          </v-table>
         </div>
 
-        <button
-          v-if="isParticipant && !isLocked"
-          class="btn-primary submit-votes-btn"
-          :disabled="submittingVotes"
-          @click="submitVotes"
-        >
-          {{ submittingVotes ? 'Speichere...' : 'Bewertungen speichern' }}
-        </button>
-      </div>
+        <v-card-actions v-if="isParticipant && !isLocked">
+          <v-btn color="primary" :loading="submittingVotes" @click="submitVotes">
+            Bewertungen speichern
+          </v-btn>
+        </v-card-actions>
+      </v-card>
 
-      <div v-else class="empty">
-        <p>Noch keine Artikel vorhanden.</p>
+      <div v-else class="text-center text-medium-emphasis pa-4">
+        Noch keine Artikel vorhanden.
       </div>
 
       <!-- Statistics -->
-      <div v-if="voterTotals.length > 0" class="stats-section">
-        <h3>Statistik</h3>
-        <div class="stats-grid">
-          <div class="stat-card">
-            <span class="stat-label">Teilnehmer</span>
-            <span class="stat-value">{{ voterCount }}</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">Artikel</span>
-            <span class="stat-value">{{ tasting.items.length }}</span>
-          </div>
-        </div>
+      <v-card v-if="voterTotals.length > 0" class="mb-4 pa-4">
+        <div class="text-subtitle-1 font-weight-medium mb-3">Statistik</div>
 
-        <h4>Gesamtpunkte pro Teilnehmer</h4>
-        <div class="voter-totals">
-          <div v-for="vt in voterTotals" :key="vt.user_name" class="voter-total-row">
-            <span class="voter-name">{{ vt.user_name }}</span>
-            <span class="voter-points">{{ vt.total.toFixed(1) }} Punkte ({{ vt.count }} bewertet)</span>
-          </div>
-        </div>
-      </div>
+        <v-row class="mb-4">
+          <v-col cols="6" sm="3">
+            <div class="text-center">
+              <div class="text-h4 font-weight-bold">{{ tasting.participants.length }}</div>
+              <div class="text-caption text-medium-emphasis text-uppercase">Teilnehmer</div>
+            </div>
+          </v-col>
+          <v-col cols="6" sm="3">
+            <div class="text-center">
+              <div class="text-h4 font-weight-bold">{{ tasting.items.length }}</div>
+              <div class="text-caption text-medium-emphasis text-uppercase">Artikel</div>
+            </div>
+          </v-col>
+        </v-row>
+
+        <div class="text-subtitle-2 font-weight-medium mb-2">Gesamtpunkte pro Teilnehmer</div>
+        <v-list density="compact" class="bg-transparent">
+          <v-list-item v-for="vt in voterTotals" :key="vt.user_name">
+            <v-list-item-title>{{ vt.user_name }}</v-list-item-title>
+            <template #append>
+              <span class="text-body-2 text-medium-emphasis">
+                {{ vt.total.toFixed(1) }} Punkte ({{ vt.count }} bewertet)
+              </span>
+            </template>
+          </v-list-item>
+        </v-list>
+      </v-card>
 
       <!-- Participants -->
-      <div class="participants-section">
-        <h3>Teilnehmer ({{ tasting.participants.length }})</h3>
-        <div class="participant-list">
-          <span v-for="p in tasting.participants" :key="p.user_id" class="participant-chip">
-            {{ p.user_name }}
-          </span>
+      <v-card class="pa-4">
+        <div class="text-subtitle-1 font-weight-medium mb-3">
+          Teilnehmer ({{ tasting.participants.length }})
         </div>
-      </div>
+        <div class="d-flex flex-wrap ga-2">
+          <v-chip v-for="p in tasting.participants" :key="p.user_id" size="small">
+            {{ p.user_name }}
+          </v-chip>
+        </div>
+      </v-card>
     </template>
   </div>
 </template>
-
-<style scoped>
-.detail-page {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: var(--space-lg);
-}
-
-.loading {
-  color: var(--color-text-muted);
-  text-align: center;
-  padding: var(--space-3xl);
-}
-
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: var(--space-xl);
-  flex-wrap: wrap;
-  gap: var(--space-md);
-}
-
-.page-header h2 {
-  margin: 0 0 var(--space-xs) 0;
-  color: var(--color-text-heading);
-}
-
-.meta {
-  display: flex;
-  gap: var(--space-md);
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.back-link {
-  color: var(--color-text-muted);
-  text-decoration: none;
-  font-size: var(--font-size-sm);
-  white-space: nowrap;
-}
-.back-link:hover { color: var(--color-text); }
-
-.badge {
-  font-size: var(--font-size-xs);
-  padding: 2px var(--space-sm);
-  border-radius: var(--radius-sm);
-  font-weight: var(--font-weight-medium);
-}
-.badge.open {
-  background: rgba(46, 204, 113, 0.15);
-  color: var(--color-success);
-}
-.badge.locked {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--color-text-muted);
-}
-
-.error-text {
-  color: var(--color-error);
-  font-size: var(--font-size-sm);
-}
-
-.join-section {
-  background: var(--color-bg-raised);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-lg);
-  text-align: center;
-  margin-bottom: var(--space-xl);
-}
-.join-section p {
-  margin: 0 0 var(--space-md) 0;
-  color: var(--color-text-muted);
-}
-
-.btn-primary {
-  background: var(--color-btn-bg);
-  color: var(--color-btn-text);
-  border: none;
-  padding: var(--space-sm) var(--space-lg);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  cursor: pointer;
-}
-.btn-primary:hover { background: var(--color-btn-bg-hover); }
-.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-
-.add-item-form {
-  background: var(--color-bg-raised);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-lg);
-  margin-bottom: var(--space-xl);
-}
-.add-item-form h3 {
-  margin: 0 0 var(--space-md) 0;
-  font-size: var(--font-size-base);
-  color: var(--color-text-heading);
-}
-
-.form-row {
-  display: flex;
-  gap: var(--space-sm);
-  flex-wrap: wrap;
-}
-
-.input {
-  flex: 1;
-  min-width: 150px;
-  padding: var(--space-sm) var(--space-md);
-  background: var(--color-input-bg);
-  border: 1px solid var(--color-input-border);
-  border-radius: var(--radius-md);
-  color: var(--color-input-text);
-  font-size: var(--font-size-sm);
-}
-.input::placeholder { color: var(--color-input-placeholder); }
-.input-price { max-width: 120px; flex: 0 0 auto; }
-
-.items-section {
-  margin-bottom: var(--space-xl);
-}
-.items-section h3 {
-  margin: 0 0 var(--space-md) 0;
-  color: var(--color-text-heading);
-}
-
-.items-table-wrapper {
-  overflow-x: auto;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-}
-
-.items-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--font-size-sm);
-}
-
-.items-table th {
-  text-align: left;
-  padding: var(--space-sm) var(--space-md);
-  background: var(--color-bg-raised);
-  color: var(--color-text-muted);
-  font-weight: var(--font-weight-medium);
-  font-size: var(--font-size-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.items-table td {
-  padding: var(--space-sm) var(--space-md);
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-text);
-  white-space: nowrap;
-}
-
-.items-table tr:last-child td {
-  border-bottom: none;
-}
-
-.rank-cell {
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text-muted);
-}
-
-.avg-cell {
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-brand-red);
-}
-
-.col-rank { width: 40px; text-align: center; }
-.col-price { width: 80px; }
-.col-avg { width: 50px; text-align: center; }
-.col-voter { width: 70px; text-align: center; }
-.col-actions { width: 40px; text-align: center; }
-
-.score-select {
-  width: 56px;
-  padding: 2px 4px;
-  background: var(--color-input-bg);
-  border: 1px solid var(--color-input-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-input-text);
-  font-size: var(--font-size-sm);
-  text-align: center;
-}
-
-.btn-icon {
-  background: none;
-  border: none;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  font-size: var(--font-size-lg);
-  padding: 0;
-  line-height: 1;
-}
-.btn-icon:hover { color: var(--color-error); }
-
-.submit-votes-btn {
-  margin-top: var(--space-md);
-}
-
-.empty {
-  color: var(--color-text-muted);
-  text-align: center;
-  padding: var(--space-xl);
-}
-
-.stats-section {
-  margin-bottom: var(--space-xl);
-}
-.stats-section h3 {
-  margin: 0 0 var(--space-md) 0;
-  color: var(--color-text-heading);
-}
-.stats-section h4 {
-  margin: var(--space-lg) 0 var(--space-sm) 0;
-  color: var(--color-text-heading);
-  font-size: var(--font-size-sm);
-}
-
-.stats-grid {
-  display: flex;
-  gap: var(--space-md);
-  flex-wrap: wrap;
-}
-
-.stat-card {
-  background: var(--color-bg-raised);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-md) var(--space-lg);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 100px;
-}
-
-.stat-label {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.stat-value {
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text-heading);
-}
-
-.voter-totals {
-  background: var(--color-bg-raised);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.voter-total-row {
-  display: flex;
-  justify-content: space-between;
-  padding: var(--space-sm) var(--space-md);
-  border-bottom: 1px solid var(--color-border);
-}
-.voter-total-row:last-child { border-bottom: none; }
-
-.voter-name { color: var(--color-text); }
-.voter-points {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
-.participants-section {
-  margin-bottom: var(--space-xl);
-}
-.participants-section h3 {
-  margin: 0 0 var(--space-md) 0;
-  color: var(--color-text-heading);
-}
-
-.participant-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-
-.participant-chip {
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  padding: var(--space-xs) var(--space-md);
-  border-radius: var(--radius-xl);
-  font-size: var(--font-size-sm);
-  color: var(--color-text);
-}
-
-@media (max-width: 640px) {
-  .col-price { display: none; }
-  .items-table th.col-price,
-  .items-table td.col-price { display: none; }
-}
-</style>

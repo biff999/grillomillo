@@ -11,10 +11,12 @@
     "type-check": "vue-tsc --build"
   },
   "dependencies": {
+    "@mdi/font": "^7.4.47",
     "axios": "^1.22.0",
     "pinia": "^4.1.0",
     "vue": "^3.5.47",
-    "vue-router": "^5.6.1"
+    "vue-router": "^5.6.1",
+    "vuetify": "^4.4.0"
   },
   "devDependencies": {
     "@tsconfig/node26": "^26.0.2",

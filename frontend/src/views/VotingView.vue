@@ -63,184 +63,68 @@ onMounted(loadTastings)
 </script>
 
 <template>
-  <div class="voting-page">
-    <div class="page-header">
-      <h2>Verkostungen</h2>
-      <button class="btn-primary" @click="showForm = !showForm">
-        {{ showForm ? 'Abbrechen' : '+ Neue Verkostung' }}
-      </button>
+  <div>
+    <div class="d-flex justify-space-between align-center mb-4 flex-wrap ga-2">
+      <h2 class="text-h5 font-weight-bold">Verkostungen</h2>
+      <v-btn color="primary" prepend-icon="mdi-plus" @click="showForm = !showForm">
+        {{ showForm ? 'Abbrechen' : 'Neue Verkostung' }}
+      </v-btn>
     </div>
 
-    <form v-if="showForm" class="create-form" @submit.prevent="createTasting">
-      <input
-        v-model="formName"
-        type="text"
-        placeholder="Name der Verkostung"
-        class="input"
-        required
-      />
-      <button type="submit" class="btn-primary" :disabled="saving || !formName.trim()">
-        {{ saving ? 'Erstelle...' : 'Erstellen' }}
-      </button>
-      <p v-if="error" class="error-text">{{ error }}</p>
-    </form>
+    <v-card v-if="showForm" class="mb-6 pa-4">
+      <v-form @submit.prevent="createTasting" class="d-flex flex-column flex-sm-row ga-2">
+        <v-text-field
+          v-model="formName"
+          label="Name der Verkostung"
+          prepend-inner-icon="mdi-glass-wine"
+          hide-details
+          density="comfortable"
+          required
+        />
+        <v-btn type="submit" color="primary" :loading="saving" :disabled="!formName.trim()" class="align-self-start">
+          Erstellen
+        </v-btn>
+      </v-form>
+      <v-alert v-if="error" type="error" density="compact" class="mt-3">{{ error }}</v-alert>
+    </v-card>
 
-    <div v-if="tastings.length === 0 && !showForm" class="empty">
-      <p>Noch keine Verkostungen vorhanden.</p>
+    <div v-if="tastings.length === 0 && !showForm" class="text-center text-medium-emphasis pa-8">
+      Noch keine Verkostungen vorhanden.
     </div>
 
-    <div class="tasting-list">
-      <router-link
+    <div class="d-flex flex-column ga-3">
+      <v-card
         v-for="t in tastings"
         :key="t.id"
         :to="{ name: 'tasting-detail', params: { id: t.id } }"
         class="tasting-card"
       >
-        <div class="card-header">
-          <h3>{{ t.name }}</h3>
-          <span v-if="t.locked" class="badge locked">Abgeschlossen</span>
-          <span v-else class="badge open">Offen</span>
-        </div>
-        <div class="card-meta">
-          <span>{{ formatDate(t.created_at) }}</span>
-          <span>von {{ t.creator_name }}</span>
-        </div>
-        <div class="card-stats">
-          <span>{{ t.item_count }} {{ t.item_count === 1 ? 'Artikel' : 'Artikel' }}</span>
-          <span>{{ t.participant_count }} {{ t.participant_count === 1 ? 'Teilnehmer' : 'Teilnehmer' }}</span>
-        </div>
-      </router-link>
+        <v-card-item>
+          <template #append>
+            <v-chip :color="t.locked ? 'default' : 'success'" size="small" variant="tonal">
+              {{ t.locked ? 'Abgeschlossen' : 'Offen' }}
+            </v-chip>
+          </template>
+          <v-card-title>{{ t.name }}</v-card-title>
+          <v-card-subtitle>
+            {{ formatDate(t.created_at) }} · von {{ t.creator_name }}
+          </v-card-subtitle>
+        </v-card-item>
+        <v-card-text class="pt-0">
+          <v-chip size="x-small" class="mr-2" prepend-icon="mdi-bottle-wine">
+            {{ t.item_count }} Artikel
+          </v-chip>
+          <v-chip size="x-small" prepend-icon="mdi-account-multiple">
+            {{ t.participant_count }} Teilnehmer
+          </v-chip>
+        </v-card-text>
+      </v-card>
     </div>
   </div>
 </template>
 
 <style scoped>
-.voting-page {
-  max-width: 800px;
-  margin: 0 auto;
-  padding: var(--space-lg);
-}
-
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-xl);
-  flex-wrap: wrap;
-  gap: var(--space-md);
-}
-
-.page-header h2 {
-  margin: 0;
-  color: var(--color-text-heading);
-}
-
-.btn-primary {
-  background: var(--color-btn-bg);
-  color: var(--color-btn-text);
-  border: none;
-  padding: var(--space-sm) var(--space-lg);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  cursor: pointer;
-}
-.btn-primary:hover { background: var(--color-btn-bg-hover); }
-.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-
-.create-form {
-  display: flex;
-  gap: var(--space-md);
-  align-items: center;
-  margin-bottom: var(--space-xl);
-  flex-wrap: wrap;
-}
-
-.input {
-  flex: 1;
-  min-width: 200px;
-  padding: var(--space-sm) var(--space-md);
-  background: var(--color-input-bg);
-  border: 1px solid var(--color-input-border);
-  border-radius: var(--radius-md);
-  color: var(--color-input-text);
-  font-size: var(--font-size-base);
-}
-.input::placeholder { color: var(--color-input-placeholder); }
-
-.error-text {
-  color: var(--color-error);
-  font-size: var(--font-size-sm);
-  width: 100%;
-}
-
-.empty {
-  color: var(--color-text-muted);
-  text-align: center;
-  padding: var(--space-3xl);
-}
-
-.tasting-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
 .tasting-card {
-  display: block;
-  background: var(--color-bg-raised);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-lg);
-  text-decoration: none;
-  color: var(--color-text);
-  transition: border-color 0.15s, background 0.15s;
-}
-.tasting-card:hover {
-  border-color: var(--color-border-hover);
-  background: var(--color-bg-surface);
-}
-
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-sm);
-}
-
-.card-header h3 {
-  margin: 0;
-  font-size: var(--font-size-lg);
-  color: var(--color-text-heading);
-}
-
-.badge {
-  font-size: var(--font-size-xs);
-  padding: 2px var(--space-sm);
-  border-radius: var(--radius-sm);
-  font-weight: var(--font-weight-medium);
-}
-.badge.open {
-  background: rgba(46, 204, 113, 0.15);
-  color: var(--color-success);
-}
-.badge.locked {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--color-text-muted);
-}
-
-.card-meta {
-  display: flex;
-  gap: var(--space-md);
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-  margin-bottom: var(--space-xs);
-}
-
-.card-stats {
-  display: flex;
-  gap: var(--space-lg);
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
+  cursor: pointer;
 }
 </style>
