@@ -64,7 +64,7 @@ onMounted(fetchMembers)
           hide-details
           density="comfortable"
         />
-        <v-btn type="submit" color="primary" :loading="inviting" class="align-self-start">
+        <v-btn type="submit" color="primary" :loading="inviting" class="align-self-center">
           Einladung senden
         </v-btn>
       </v-form>

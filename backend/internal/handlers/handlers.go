@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -127,14 +128,17 @@ func (h *Handler) InviteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.emailSender.SendInvite(req.Email, invite.Token, h.baseURL); err != nil {
-		http.Error(w, `{"error":"could not send invite email"}`, http.StatusInternalServerError)
-		return
-	}
+	go func() {
+		if err := h.emailSender.SendInvite(req.Email, invite.Token, h.baseURL); err != nil {
+			log.Printf("ERROR sending invite email to %s: %v", req.Email, err)
+		} else {
+			log.Printf("invite email sent to %s", req.Email)
+		}
+	}()
 
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(map[string]string{
-		"message": "Invite sent to " + req.Email,
+		"message": "Einladung wird an " + req.Email + " gesendet",
 	})
 }
 

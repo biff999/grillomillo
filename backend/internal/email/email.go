@@ -2,7 +2,10 @@ package email
 
 import (
 	"fmt"
+	"log"
+	"net"
 	"net/smtp"
+	"time"
 )
 
 type Config struct {
@@ -41,5 +44,19 @@ Bis bald!`, setupURL)
 		s.cfg.From, toEmail, subject, body)
 
 	addr := fmt.Sprintf("%s:%s", s.cfg.Host, s.cfg.Port)
-	return smtp.SendMail(addr, s.auth, s.cfg.From, []string{toEmail}, []byte(msg))
+	log.Printf("SMTP: connecting to %s", addr)
+
+	// Test raw TCP connection first
+	conn, err := net.DialTimeout("tcp", addr, 10*time.Second)
+	if err != nil {
+		return fmt.Errorf("SMTP TCP dial failed: %w", err)
+	}
+	conn.Close()
+	log.Printf("SMTP: TCP connection OK, sending mail via STARTTLS")
+
+	err = smtp.SendMail(addr, s.auth, s.cfg.From, []string{toEmail}, []byte(msg))
+	if err != nil {
+		return fmt.Errorf("SMTP SendMail failed: %w", err)
+	}
+	return nil
 }
