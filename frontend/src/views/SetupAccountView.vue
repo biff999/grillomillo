@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import axios from 'axios'
 import { useAuthStore } from '@/stores/auth'
+import { api } from '@/api'
 import logoUrl from '@/assets/logo.svg'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-const api = axios.create({ baseURL: 'http://localhost:8080/api' })
 
 const name = ref('')
 const password = ref('')
@@ -83,12 +82,13 @@ async function handleSetup() {
   align-items: center;
   justify-content: center;
   min-height: 100vh;
+  padding: var(--space-lg);
 }
 
 .setup-card {
   background: var(--color-bg-raised);
   border-radius: var(--radius-xl);
-  padding: var(--space-3xl);
+  padding: var(--space-xl);
   box-shadow: var(--shadow-card);
   width: 100%;
   max-width: 420px;
@@ -96,13 +96,13 @@ async function handleSetup() {
 }
 
 .logo {
-  height: 72px;
+  height: 56px;
   margin-bottom: var(--space-lg);
 }
 
 h1 {
   margin: 0 0 var(--space-xs);
-  font-size: var(--font-size-xl);
+  font-size: var(--font-size-lg);
 }
 
 .subtitle {
@@ -150,5 +150,19 @@ button:hover:not(:disabled) {
 .error {
   color: var(--color-error);
   margin: 0;
+}
+
+@media (min-width: 768px) {
+  .setup-card {
+    padding: var(--space-3xl);
+  }
+
+  .logo {
+    height: 72px;
+  }
+
+  h1 {
+    font-size: var(--font-size-xl);
+  }
 }
 </style>

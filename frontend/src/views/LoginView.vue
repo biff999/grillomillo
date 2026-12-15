@@ -43,12 +43,13 @@ async function handleLogin() {
   align-items: center;
   justify-content: center;
   min-height: 100vh;
+  padding: var(--space-lg);
 }
 
 .login-card {
   background: var(--color-bg-raised);
   border-radius: var(--radius-xl);
-  padding: var(--space-3xl);
+  padding: var(--space-xl);
   box-shadow: var(--shadow-card);
   width: 100%;
   max-width: 380px;
@@ -56,13 +57,13 @@ async function handleLogin() {
 }
 
 .logo {
-  height: 72px;
+  height: 56px;
   margin-bottom: var(--space-lg);
 }
 
 h1 {
   margin: 0 0 var(--space-xs);
-  font-size: var(--font-size-2xl);
+  font-size: var(--font-size-xl);
 }
 
 .subtitle {
@@ -105,5 +106,19 @@ button:hover {
 .error {
   color: var(--color-error);
   margin: 0;
+}
+
+@media (min-width: 768px) {
+  .login-card {
+    padding: var(--space-3xl);
+  }
+
+  .logo {
+    height: 72px;
+  }
+
+  h1 {
+    font-size: var(--font-size-2xl);
+  }
 }
 </style>

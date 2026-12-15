@@ -1,8 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import axios from 'axios'
-
-const api = axios.create({ baseURL: 'http://localhost:8080/api' })
+import { api } from '@/api'
 
 interface User {
   id: number

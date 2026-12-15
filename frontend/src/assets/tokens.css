@@ -79,6 +79,11 @@
   /* Layout */
   --sidebar-width: 220px;
 
-  /* Logo - path to the logo asset */
+  /* Logo */
   --logo-height: 48px;
+
+  /* Breakpoints (reference only — use in @media queries) */
+  /* --bp-sm: 640px;  */
+  /* --bp-md: 768px;  */
+  /* --bp-lg: 1024px; */
 }
