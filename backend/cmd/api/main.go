@@ -65,6 +65,7 @@ func main() {
 	// Protected routes
 	protected := middleware.Auth(tokenService)
 	mux.Handle("GET /api/auth/me", protected(http.HandlerFunc(h.Me)))
+	mux.Handle("PUT /api/auth/me", protected(http.HandlerFunc(h.UpdateMe)))
 	mux.Handle("POST /api/auth/invite", protected(http.HandlerFunc(h.InviteUser)))
 	mux.Handle("GET /api/members", protected(http.HandlerFunc(h.ListMembers)))
 	mux.Handle("GET /api/galleries", protected(http.HandlerFunc(h.ListGalleries)))

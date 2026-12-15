@@ -48,6 +48,18 @@ func ListUsers(db *sql.DB) ([]models.User, error) {
 	return users, rows.Err()
 }
 
+func UpdateUserName(db *sql.DB, id int, name string) (*models.User, error) {
+	u := &models.User{}
+	err := db.QueryRow(
+		"UPDATE users SET name = $1 WHERE id = $2 RETURNING id, email, name, role, created_at",
+		name, id,
+	).Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.CreatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return u, nil
+}
+
 func CreateUser(db *sql.DB, email, passwordHash, name string, role models.Role) (*models.User, error) {
 	u := &models.User{}
 	err := db.QueryRow(

@@ -43,6 +43,7 @@ function closeMenu() {
       <RouterLink to="/voting" @click="closeMenu">Verkostungen</RouterLink>
       <RouterLink to="/rules" @click="closeMenu">Regeln</RouterLink>
       <RouterLink to="/members" @click="closeMenu">Mitglieder</RouterLink>
+      <RouterLink to="/account" @click="closeMenu">Konto</RouterLink>
       <button class="logout" @click="auth.logout()">Abmelden</button>
     </nav>
 
@@ -79,6 +80,7 @@ function closeMenu() {
 .topbar-logo {
   height: 32px;
   width: auto;
+  border-radius: var(--radius-sm);
 }
 
 .topbar-name {
@@ -174,15 +176,18 @@ function closeMenu() {
   margin-bottom: var(--space-xl);
   padding-bottom: var(--space-lg);
   border-bottom: 1px solid var(--color-border);
+  min-width: 0;
 }
 
 .logo {
-  height: var(--logo-height);
+  height: 36px;
   width: auto;
+  border-radius: var(--radius-md);
+  flex-shrink: 0;
 }
 
 .brand-name {
-  font-size: var(--font-size-xl);
+  font-size: var(--font-size-base);
   font-weight: var(--font-weight-bold);
   color: var(--color-sidebar-text-active);
 }
