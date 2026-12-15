@@ -19,6 +19,7 @@ Members-only webapp for a friend group.
 - **Centralized API client.** All HTTP calls go through `frontend/src/api.ts`. Never create ad-hoc axios instances.
 - **Auth store** lives in `frontend/src/stores/auth.ts`. Use `useAuthStore()` for auth state.
 - **Logo** is at `frontend/src/assets/logo.svg`. Import it as a URL (`import logoUrl from '@/assets/logo.svg'`).
+- **German language.** All user-facing text in the frontend and emails is in German.
 
 ### Backend
 

@@ -39,7 +39,7 @@ async function sendInvite() {
     inviteMessage.value = data.message
     inviteEmail.value = ''
   } catch (err: any) {
-    inviteError.value = err.response?.data?.error || 'Failed to send invite'
+    inviteError.value = err.response?.data?.error || 'Einladung konnte nicht gesendet werden'
   } finally {
     inviting.value = false
   }
@@ -50,19 +50,19 @@ onMounted(fetchMembers)
 
 <template>
   <div>
-    <h2>Members</h2>
+    <h2>Mitglieder</h2>
 
     <div v-if="auth.isAdmin" class="invite-section">
-      <h3>Invite a new member</h3>
+      <h3>Neues Mitglied einladen</h3>
       <form @submit.prevent="sendInvite" class="invite-form">
         <input
           v-model="inviteEmail"
           type="email"
-          placeholder="Email address"
+          placeholder="E-Mail-Adresse"
           required
         />
         <button type="submit" :disabled="inviting">
-          {{ inviting ? 'Sending...' : 'Send Invite' }}
+          {{ inviting ? 'Wird gesendet...' : 'Einladung senden' }}
         </button>
       </form>
       <p v-if="inviteMessage" class="success">{{ inviteMessage }}</p>
@@ -85,9 +85,9 @@ onMounted(fetchMembers)
       <thead>
         <tr>
           <th>Name</th>
-          <th>Email</th>
-          <th>Role</th>
-          <th>Joined</th>
+          <th>E-Mail</th>
+          <th>Rolle</th>
+          <th>Beigetreten</th>
         </tr>
       </thead>
       <tbody>

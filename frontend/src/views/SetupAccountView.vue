@@ -19,12 +19,12 @@ async function handleSetup() {
   error.value = ''
 
   if (password.value !== passwordConfirm.value) {
-    error.value = 'Passwords do not match'
+    error.value = 'Passwörter stimmen nicht überein'
     return
   }
 
   if (password.value.length < 8) {
-    error.value = 'Password must be at least 8 characters'
+    error.value = 'Passwort muss mindestens 8 Zeichen lang sein'
     return
   }
 
@@ -40,7 +40,7 @@ async function handleSetup() {
     localStorage.setItem('token', data.token)
     router.push('/')
   } catch (err: any) {
-    error.value = err.response?.data?.error || 'Failed to set up account'
+    error.value = err.response?.data?.error || 'Konto konnte nicht eingerichtet werden'
   } finally {
     loading.value = false
   }
@@ -51,25 +51,25 @@ async function handleSetup() {
   <div class="setup-container">
     <div class="setup-card">
       <img :src="logoUrl" alt="Grillomillo" class="logo" />
-      <h1>Welcome to Grillomillo!</h1>
-      <p class="subtitle">Set up your account to get started.</p>
+      <h1>Willkommen bei Grillomillo!</h1>
+      <p class="subtitle">Richte dein Konto ein, um loszulegen.</p>
       <form @submit.prevent="handleSetup">
-        <input v-model="name" type="text" placeholder="Your name" required />
+        <input v-model="name" type="text" placeholder="Dein Name" required />
         <input
           v-model="password"
           type="password"
-          placeholder="Choose a password"
+          placeholder="Passwort wählen"
           required
         />
         <input
           v-model="passwordConfirm"
           type="password"
-          placeholder="Confirm password"
+          placeholder="Passwort bestätigen"
           required
         />
         <p v-if="error" class="error">{{ error }}</p>
         <button type="submit" :disabled="loading">
-          {{ loading ? 'Setting up...' : 'Create Account' }}
+          {{ loading ? 'Wird eingerichtet...' : 'Konto erstellen' }}
         </button>
       </form>
     </div>

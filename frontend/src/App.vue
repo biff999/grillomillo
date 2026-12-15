@@ -24,7 +24,7 @@ function closeMenu() {
         <img :src="logoUrl" alt="Grillomillo" class="topbar-logo" />
         <span class="topbar-name">Grillomillo</span>
       </div>
-      <button class="menu-toggle" @click="menuOpen = !menuOpen" aria-label="Toggle menu">
+      <button class="menu-toggle" @click="menuOpen = !menuOpen" aria-label="Menü öffnen">
         <span class="hamburger" :class="{ open: menuOpen }"></span>
       </button>
     </header>
@@ -38,12 +38,12 @@ function closeMenu() {
         <img :src="logoUrl" alt="Grillomillo" class="logo" />
         <span class="brand-name">Grillomillo</span>
       </div>
-      <RouterLink to="/calendar" @click="closeMenu">Calendar</RouterLink>
-      <RouterLink to="/gallery" @click="closeMenu">Gallery</RouterLink>
-      <RouterLink to="/voting" @click="closeMenu">Tastings</RouterLink>
-      <RouterLink to="/rules" @click="closeMenu">Rules</RouterLink>
-      <RouterLink to="/members" @click="closeMenu">Members</RouterLink>
-      <button class="logout" @click="auth.logout()">Logout</button>
+      <RouterLink to="/calendar" @click="closeMenu">Kalender</RouterLink>
+      <RouterLink to="/gallery" @click="closeMenu">Galerie</RouterLink>
+      <RouterLink to="/voting" @click="closeMenu">Verkostungen</RouterLink>
+      <RouterLink to="/rules" @click="closeMenu">Regeln</RouterLink>
+      <RouterLink to="/members" @click="closeMenu">Mitglieder</RouterLink>
+      <button class="logout" @click="auth.logout()">Abmelden</button>
     </nav>
 
     <main>

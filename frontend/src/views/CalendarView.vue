@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h2>Calendar</h2>
-    <p>Upcoming events and meetups will be shown here.</p>
+    <h2>Kalender</h2>
+    <p>Anstehende Events und Treffen werden hier angezeigt.</p>
   </div>
 </template>

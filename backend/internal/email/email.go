@@ -26,16 +26,16 @@ func NewSender(cfg Config) *Sender {
 func (s *Sender) SendInvite(toEmail, token, baseURL string) error {
 	setupURL := fmt.Sprintf("%s/setup-account/%s", baseURL, token)
 
-	subject := "You're invited to Grillomillo!"
-	body := fmt.Sprintf(`Hey there!
+	subject := "Du wurdest zu Grillomillo eingeladen!"
+	body := fmt.Sprintf(`Hey!
 
-You've been invited to join Grillomillo. Click the link below to set up your account:
+Du wurdest eingeladen, Grillomillo beizutreten. Klicke auf den folgenden Link, um dein Konto einzurichten:
 
 %s
 
-This link expires in 48 hours.
+Dieser Link ist 48 Stunden gültig.
 
-See you soon!`, setupURL)
+Bis bald!`, setupURL)
 
 	msg := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s",
 		s.cfg.From, toEmail, subject, body)

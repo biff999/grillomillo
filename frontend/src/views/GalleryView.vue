@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h2>Gallery</h2>
-    <p>Links to Google Photos albums from our vacations will be shown here.</p>
+    <h2>Galerie</h2>
+    <p>Links zu Google Photos Alben von unseren Urlauben werden hier angezeigt.</p>
   </div>
 </template>

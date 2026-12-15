@@ -16,7 +16,7 @@ async function handleLogin() {
     await auth.login(email.value, password.value)
     router.push('/')
   } catch {
-    error.value = 'Invalid email or password'
+    error.value = 'Ungültige E-Mail oder Passwort'
   }
 }
 </script>
@@ -26,12 +26,12 @@ async function handleLogin() {
     <div class="login-card">
       <img :src="logoUrl" alt="Grillomillo" class="logo" />
       <h1>Grillomillo</h1>
-      <p class="subtitle">Members Area</p>
+      <p class="subtitle">Mitgliederbereich</p>
       <form @submit.prevent="handleLogin">
-        <input v-model="email" type="email" placeholder="Email" required />
-        <input v-model="password" type="password" placeholder="Password" required />
+        <input v-model="email" type="email" placeholder="E-Mail" required />
+        <input v-model="password" type="password" placeholder="Passwort" required />
         <p v-if="error" class="error">{{ error }}</p>
-        <button type="submit">Login</button>
+        <button type="submit">Anmelden</button>
       </form>
     </div>
   </div>

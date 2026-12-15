@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h2>Friendship Rules</h2>
-    <p>Our sacred rules will be displayed here.</p>
+    <h2>Freundschaftsregeln</h2>
+    <p>Unsere heiligen Regeln werden hier angezeigt.</p>
   </div>
 </template>
