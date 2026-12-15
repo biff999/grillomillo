@@ -2,12 +2,13 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import logoUrl from '@/assets/logo.svg'
+import AppLogo from '@/components/AppLogo.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
 const email = ref('')
 const password = ref('')
+const showPassword = ref(false)
 const error = ref('')
 
 async function handleLogin() {
@@ -24,7 +25,7 @@ async function handleLogin() {
 <template>
   <div class="d-flex align-center justify-center min-h-screen">
     <v-card class="pa-6 pa-md-10 text-center" max-width="420" width="100%">
-      <img :src="logoUrl" alt="Grillomillo" class="h-16 w-auto rounded-lg mb-4" />
+      <AppLogo class="mb-4 mx-auto" />
       <h1 class="text-h5 font-weight-bold mb-1">Grillomillo</h1>
       <p class="text-body-2 text-medium-emphasis mb-6">Mitgliederbereich</p>
 
@@ -40,10 +41,12 @@ async function handleLogin() {
         <v-text-field
           v-model="password"
           label="Passwort"
-          type="password"
+          :type="showPassword ? 'text' : 'password'"
           prepend-inner-icon="mdi-lock-outline"
+          :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
           required
           class="mb-1"
+          @click:append-inner="showPassword = !showPassword"
         />
         <v-alert v-if="error" type="error" density="compact" class="mb-4">
           {{ error }}

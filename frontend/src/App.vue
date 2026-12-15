@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useDisplay } from 'vuetify'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import logoUrl from '@/assets/logo.svg'
+import AppLogo from '@/components/AppLogo.vue'
 
 const auth = useAuthStore()
+const router = useRouter()
 const { mdAndUp } = useDisplay()
 const drawer = ref(true)
 
@@ -26,6 +28,11 @@ function onNavClick() {
     drawer.value = false
   }
 }
+
+function handleLogout() {
+  auth.logout()
+  router.push('/login')
+}
 </script>
 
 <template>
@@ -33,14 +40,14 @@ function onNavClick() {
     <template v-if="auth.isAuthenticated">
       <v-app-bar v-if="!mdAndUp" color="secondary" density="compact">
         <v-app-bar-nav-icon @click="drawer = !drawer" />
-        <img :src="logoUrl" alt="Grillomillo" class="h-7 w-auto rounded object-contain shrink-0 ml-1" />
+        <AppLogo :height="28" class="ml-1" />
         <v-app-bar-title class="ml-2 font-weight-bold">Grillomillo</v-app-bar-title>
       </v-app-bar>
 
       <v-navigation-drawer v-model="drawer" color="secondary" :permanent="mdAndUp">
         <template v-if="mdAndUp">
           <div class="d-flex align-center pa-4 pb-2">
-            <img :src="logoUrl" alt="Grillomillo" class="h-9 w-auto rounded-[6px] shrink-0" />
+            <AppLogo :height="36" />
             <span class="text-h6 font-weight-bold ml-3">Grillomillo</span>
           </div>
 
@@ -65,7 +72,7 @@ function onNavClick() {
               block
               variant="outlined"
               prepend-icon="mdi-logout"
-              @click="auth.logout()"
+              @click="handleLogout"
             >
               Abmelden
             </v-btn>

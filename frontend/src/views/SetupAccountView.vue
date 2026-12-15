@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
-import logoUrl from '@/assets/logo.svg'
+import AppLogo from '@/components/AppLogo.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -12,6 +12,7 @@ const auth = useAuthStore()
 const name = ref('')
 const password = ref('')
 const passwordConfirm = ref('')
+const showPassword = ref(false)
 const error = ref('')
 const loading = ref(false)
 
@@ -50,7 +51,7 @@ async function handleSetup() {
 <template>
   <div class="d-flex align-center justify-center min-h-screen">
     <v-card class="pa-6 pa-md-10 text-center" max-width="460" width="100%">
-      <img :src="logoUrl" alt="Grillomillo" class="h-16 w-auto rounded-lg mb-4" />
+      <AppLogo class="mb-4 mx-auto" />
       <h1 class="text-h5 font-weight-bold mb-1">Willkommen bei Grillomillo!</h1>
       <p class="text-body-2 text-medium-emphasis mb-6">
         Richte dein Konto ein, um loszulegen.
@@ -67,15 +68,17 @@ async function handleSetup() {
         <v-text-field
           v-model="password"
           label="Passwort wählen"
-          type="password"
+          :type="showPassword ? 'text' : 'password'"
           prepend-inner-icon="mdi-lock-outline"
+          :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
           required
           class="mb-1"
+          @click:append-inner="showPassword = !showPassword"
         />
         <v-text-field
           v-model="passwordConfirm"
           label="Passwort bestätigen"
-          type="password"
+          :type="showPassword ? 'text' : 'password'"
           prepend-inner-icon="mdi-lock-check-outline"
           required
           class="mb-1"
