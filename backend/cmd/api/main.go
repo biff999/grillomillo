@@ -95,7 +95,7 @@ func main() {
 	}
 
 	log.Printf("server starting on :%s", port)
-	if err := http.ListenAndServe(":"+port, middleware.Logging(middleware.CORS(mux))); err != nil {
+	if err := http.ListenAndServe(":"+port, middleware.Logging(middleware.Security(middleware.CORS(mux)))); err != nil {
 		log.Fatal(err)
 	}
 }

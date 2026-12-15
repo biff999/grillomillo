@@ -5,7 +5,9 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,6 +18,34 @@ import (
 	"github.com/biff999/grillomillo/backend/internal/models"
 )
 
+func validatePublicURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return fmt.Errorf("invalid URL")
+	}
+	if u.Scheme != "https" && u.Scheme != "http" {
+		return fmt.Errorf("URL must use http or https")
+	}
+	host := u.Hostname()
+	if host == "" {
+		return fmt.Errorf("URL has no host")
+	}
+	ips, err := net.LookupHost(host)
+	if err != nil {
+		return fmt.Errorf("could not resolve host")
+	}
+	for _, ipStr := range ips {
+		ip := net.ParseIP(ipStr)
+		if ip == nil {
+			continue
+		}
+		if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() {
+			return fmt.Errorf("URL must not point to a private or local address")
+		}
+	}
+	return nil
+}
+
 type Metadata struct {
 	Title        string
 	ThumbnailURL string
@@ -25,6 +55,10 @@ type Metadata struct {
 // FetchMetadata fetches Open Graph metadata from a gallery URL.
 // It detects the provider from the URL and scrapes og:title and og:image.
 func FetchMetadata(url string) (*Metadata, error) {
+	if err := validatePublicURL(url); err != nil {
+		return nil, err
+	}
+
 	provider := detectProvider(url)
 
 	client := &http.Client{Timeout: 15 * time.Second}
@@ -73,6 +107,10 @@ func detectProvider(url string) models.GalleryProvider {
 func DownloadThumbnail(imageURL, dataDir string) (string, error) {
 	if imageURL == "" {
 		return "", nil
+	}
+
+	if err := validatePublicURL(imageURL); err != nil {
+		return "", err
 	}
 
 	client := &http.Client{Timeout: 15 * time.Second}

@@ -260,7 +260,7 @@ func (h *Handler) FetchGalleryMetadata(w http.ResponseWriter, r *http.Request) {
 
 	meta, err := gallery.FetchMetadata(req.URL)
 	if err != nil {
-		http.Error(w, fmt.Sprintf(`{"error":"could not fetch metadata: %s"}`, err.Error()), http.StatusBadGateway)
+		http.Error(w, `{"error":"could not fetch metadata"}`, http.StatusBadGateway)
 		return
 	}
 
