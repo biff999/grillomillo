@@ -50,7 +50,7 @@ async function handleSetup() {
 <template>
   <div class="d-flex align-center justify-center" style="min-height: 100vh">
     <v-card class="pa-6 pa-md-10 text-center" max-width="460" width="100%">
-      <v-avatar :image="logoUrl" size="64" rounded="lg" class="mb-4" />
+      <img :src="logoUrl" alt="Grillomillo" style="height: 64px; width: auto; border-radius: 8px" class="mb-4" />
       <h1 class="text-h5 font-weight-bold mb-1">Willkommen bei Grillomillo!</h1>
       <p class="text-body-2 text-medium-emphasis mb-6">
         Richte dein Konto ein, um loszulegen.

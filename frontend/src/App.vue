@@ -38,12 +38,15 @@ function onNavClick() {
       </v-app-bar>
 
       <v-navigation-drawer v-model="drawer" color="secondary" :permanent="mdAndUp">
-        <div class="d-flex align-center pa-4 pb-2">
-          <img :src="logoUrl" alt="Grillomillo" class="sidebar-logo" />
-          <span class="text-h6 font-weight-bold ml-3">Grillomillo</span>
-        </div>
+        <template v-if="mdAndUp">
+          <div class="d-flex align-center pa-4 pb-2">
+            <img :src="logoUrl" alt="Grillomillo" class="sidebar-logo" />
+            <span class="text-h6 font-weight-bold ml-3">Grillomillo</span>
+          </div>
 
-        <v-divider class="my-2 mx-4" />
+          <v-divider class="my-2 mx-4" />
+        </template>
+        <div v-else class="pt-2" />
 
         <v-list nav density="compact">
           <v-list-item
@@ -84,6 +87,8 @@ function onNavClick() {
   height: 28px;
   width: auto;
   border-radius: 4px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .sidebar-logo {

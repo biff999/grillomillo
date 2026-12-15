@@ -80,6 +80,11 @@ func main() {
 	mux.Handle("DELETE /api/tastings/{id}/items/{itemId}", protected(http.HandlerFunc(h.RemoveTastingItem)))
 	mux.Handle("POST /api/tastings/{id}/join", protected(http.HandlerFunc(h.JoinTasting)))
 	mux.Handle("PUT /api/tastings/{id}/votes", protected(http.HandlerFunc(h.SubmitVote)))
+	mux.Handle("GET /api/events", protected(http.HandlerFunc(h.ListEvents)))
+	mux.Handle("POST /api/events", protected(http.HandlerFunc(h.CreateEvent)))
+	mux.Handle("PUT /api/events/{id}", protected(http.HandlerFunc(h.UpdateEvent)))
+	mux.Handle("DELETE /api/events/{id}", protected(http.HandlerFunc(h.DeleteEvent)))
+	mux.Handle("PUT /api/events/{id}/respond", protected(http.HandlerFunc(h.RespondToEvent)))
 
 	port := os.Getenv("PORT")
 	if port == "" {

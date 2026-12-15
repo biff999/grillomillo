@@ -55,6 +55,21 @@ func Migrate(db *sql.DB) error {
 			score DOUBLE PRECISION NOT NULL,
 			UNIQUE (tasting_item_id, user_id)
 		);
+		CREATE TABLE IF NOT EXISTS events (
+			id SERIAL PRIMARY KEY,
+			title TEXT NOT NULL,
+			date TIMESTAMPTZ NOT NULL,
+			description TEXT,
+			location TEXT,
+			created_by INTEGER NOT NULL REFERENCES users(id),
+			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		);
+		CREATE TABLE IF NOT EXISTS event_responses (
+			event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+			user_id INTEGER NOT NULL REFERENCES users(id),
+			status TEXT NOT NULL,
+			PRIMARY KEY (event_id, user_id)
+		);
 	`)
 	return err
 }
