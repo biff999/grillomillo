@@ -20,6 +20,41 @@ func Migrate(db *sql.DB) error {
 			used_at TIMESTAMPTZ,
 			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 		);
+		CREATE TABLE IF NOT EXISTS galleries (
+			id SERIAL PRIMARY KEY,
+			name TEXT NOT NULL,
+			thumbnail_url TEXT NOT NULL DEFAULT '',
+			external_url TEXT NOT NULL,
+			provider TEXT NOT NULL DEFAULT 'google_photos',
+			tags TEXT NOT NULL DEFAULT '',
+			source_created_at TIMESTAMPTZ NOT NULL,
+			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		);
+		CREATE TABLE IF NOT EXISTS tastings (
+			id SERIAL PRIMARY KEY,
+			name TEXT NOT NULL,
+			created_by INTEGER NOT NULL REFERENCES users(id),
+			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		);
+		CREATE TABLE IF NOT EXISTS tasting_items (
+			id SERIAL PRIMARY KEY,
+			tasting_id INTEGER NOT NULL REFERENCES tastings(id) ON DELETE CASCADE,
+			name TEXT NOT NULL,
+			price DOUBLE PRECISION
+		);
+		CREATE TABLE IF NOT EXISTS tasting_participants (
+			tasting_id INTEGER NOT NULL REFERENCES tastings(id) ON DELETE CASCADE,
+			user_id INTEGER NOT NULL REFERENCES users(id),
+			joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			PRIMARY KEY (tasting_id, user_id)
+		);
+		CREATE TABLE IF NOT EXISTS tasting_votes (
+			id SERIAL PRIMARY KEY,
+			tasting_item_id INTEGER NOT NULL REFERENCES tasting_items(id) ON DELETE CASCADE,
+			user_id INTEGER NOT NULL REFERENCES users(id),
+			score DOUBLE PRECISION NOT NULL,
+			UNIQUE (tasting_item_id, user_id)
+		);
 	`)
 	return err
 }

@@ -46,9 +46,17 @@ func main() {
 		baseURL = "http://localhost:5173"
 	}
 
+	dataDir := os.Getenv("DATA_DIR")
+	if dataDir == "" {
+		dataDir = "data"
+	}
+
 	mux := http.NewServeMux()
 
-	h := handlers.New(database, tokenService, emailSender, baseURL)
+	h := handlers.New(database, tokenService, emailSender, baseURL, dataDir)
+
+	// Serve cached thumbnails
+	mux.Handle("GET /api/thumbnails/", http.StripPrefix("/api/thumbnails/", http.FileServer(http.Dir(dataDir+"/thumbnails"))))
 
 	// Public routes
 	mux.HandleFunc("POST /api/auth/login", h.Login)
@@ -59,6 +67,18 @@ func main() {
 	mux.Handle("GET /api/auth/me", protected(http.HandlerFunc(h.Me)))
 	mux.Handle("POST /api/auth/invite", protected(http.HandlerFunc(h.InviteUser)))
 	mux.Handle("GET /api/members", protected(http.HandlerFunc(h.ListMembers)))
+	mux.Handle("GET /api/galleries", protected(http.HandlerFunc(h.ListGalleries)))
+	mux.Handle("POST /api/galleries", protected(http.HandlerFunc(h.CreateGallery)))
+	mux.Handle("POST /api/galleries/fetch-metadata", protected(http.HandlerFunc(h.FetchGalleryMetadata)))
+	mux.Handle("PUT /api/galleries/{id}/tags", protected(http.HandlerFunc(h.UpdateGalleryTags)))
+	mux.Handle("DELETE /api/galleries/{id}", protected(http.HandlerFunc(h.DeleteGallery)))
+	mux.Handle("GET /api/tastings", protected(http.HandlerFunc(h.ListTastings)))
+	mux.Handle("POST /api/tastings", protected(http.HandlerFunc(h.CreateTasting)))
+	mux.Handle("GET /api/tastings/{id}", protected(http.HandlerFunc(h.GetTasting)))
+	mux.Handle("POST /api/tastings/{id}/items", protected(http.HandlerFunc(h.AddTastingItem)))
+	mux.Handle("DELETE /api/tastings/{id}/items/{itemId}", protected(http.HandlerFunc(h.RemoveTastingItem)))
+	mux.Handle("POST /api/tastings/{id}/join", protected(http.HandlerFunc(h.JoinTasting)))
+	mux.Handle("PUT /api/tastings/{id}/votes", protected(http.HandlerFunc(h.SubmitVote)))
 
 	port := os.Getenv("PORT")
 	if port == "" {

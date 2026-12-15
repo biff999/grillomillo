@@ -3,12 +3,15 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/biff999/grillomillo/backend/internal/auth"
 	"github.com/biff999/grillomillo/backend/internal/db"
 	"github.com/biff999/grillomillo/backend/internal/email"
+	"github.com/biff999/grillomillo/backend/internal/gallery"
 	"github.com/biff999/grillomillo/backend/internal/middleware"
 	"github.com/biff999/grillomillo/backend/internal/models"
 	"golang.org/x/crypto/bcrypt"
@@ -19,10 +22,11 @@ type Handler struct {
 	tokenService *auth.TokenService
 	emailSender  *email.Sender
 	baseURL      string
+	dataDir      string
 }
 
-func New(database *sql.DB, tokenService *auth.TokenService, emailSender *email.Sender, baseURL string) *Handler {
-	return &Handler{db: database, tokenService: tokenService, emailSender: emailSender, baseURL: baseURL}
+func New(database *sql.DB, tokenService *auth.TokenService, emailSender *email.Sender, baseURL, dataDir string) *Handler {
+	return &Handler{db: database, tokenService: tokenService, emailSender: emailSender, baseURL: baseURL, dataDir: dataDir}
 }
 
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
@@ -180,4 +184,183 @@ func (h *Handler) ListMembers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	json.NewEncoder(w).Encode(users)
+}
+
+func (h *Handler) ListGalleries(w http.ResponseWriter, r *http.Request) {
+	galleries, err := db.ListGalleries(h.db)
+	if err != nil {
+		http.Error(w, `{"error":"internal error"}`, http.StatusInternalServerError)
+		return
+	}
+	json.NewEncoder(w).Encode(galleries)
+}
+
+// FetchGalleryMetadata fetches metadata from a URL (admin only).
+// Used by the frontend to preview before saving.
+func (h *Handler) FetchGalleryMetadata(w http.ResponseWriter, r *http.Request) {
+	claims := r.Context().Value(middleware.UserClaimsKey).(*auth.Claims)
+	if claims.Role != string(models.RoleAdmin) {
+		http.Error(w, `{"error":"admin only"}`, http.StatusForbidden)
+		return
+	}
+
+	var req struct {
+		URL string `json:"url"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, `{"error":"invalid request"}`, http.StatusBadRequest)
+		return
+	}
+
+	if req.URL == "" {
+		http.Error(w, `{"error":"url is required"}`, http.StatusBadRequest)
+		return
+	}
+
+	meta, err := gallery.FetchMetadata(req.URL)
+	if err != nil {
+		http.Error(w, fmt.Sprintf(`{"error":"could not fetch metadata: %s"}`, err.Error()), http.StatusBadGateway)
+		return
+	}
+
+	json.NewEncoder(w).Encode(map[string]string{
+		"title":         meta.Title,
+		"thumbnail_url": meta.ThumbnailURL,
+		"provider":      string(meta.Provider),
+	})
+}
+
+func (h *Handler) CreateGallery(w http.ResponseWriter, r *http.Request) {
+	claims := r.Context().Value(middleware.UserClaimsKey).(*auth.Claims)
+	if claims.Role != string(models.RoleAdmin) {
+		http.Error(w, `{"error":"admin only"}`, http.StatusForbidden)
+		return
+	}
+
+	var req struct {
+		Name            string   `json:"name"`
+		ThumbnailURL    string   `json:"thumbnail_url"`
+		ExternalURL     string   `json:"external_url"`
+		Provider        string   `json:"provider"`
+		Tags            []string `json:"tags"`
+		SourceCreatedAt string   `json:"source_created_at"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, `{"error":"invalid request"}`, http.StatusBadRequest)
+		return
+	}
+
+	if req.ExternalURL == "" || req.SourceCreatedAt == "" {
+		http.Error(w, `{"error":"external_url and source_created_at are required"}`, http.StatusBadRequest)
+		return
+	}
+
+	// If name/thumbnail not provided, try to fetch from URL
+	if req.Name == "" || req.ThumbnailURL == "" {
+		meta, err := gallery.FetchMetadata(req.ExternalURL)
+		if err == nil {
+			if req.Name == "" {
+				req.Name = meta.Title
+			}
+			if req.ThumbnailURL == "" {
+				req.ThumbnailURL = meta.ThumbnailURL
+			}
+			if req.Provider == "" {
+				req.Provider = string(meta.Provider)
+			}
+		}
+	}
+
+	if req.Name == "" {
+		http.Error(w, `{"error":"name is required (could not be fetched automatically)"}`, http.StatusBadRequest)
+		return
+	}
+
+	// Download and cache thumbnail locally
+	if req.ThumbnailURL != "" {
+		localPath, err := gallery.DownloadThumbnail(req.ThumbnailURL, h.dataDir)
+		if err == nil && localPath != "" {
+			req.ThumbnailURL = localPath
+		}
+	}
+
+	sourceCreatedAt, err := time.Parse(time.RFC3339, req.SourceCreatedAt)
+	if err != nil {
+		sourceCreatedAt, err = time.Parse("2006-01-02", req.SourceCreatedAt)
+		if err != nil {
+			http.Error(w, `{"error":"invalid date format, use YYYY-MM-DD or RFC3339"}`, http.StatusBadRequest)
+			return
+		}
+	}
+
+	provider := models.GalleryProvider(req.Provider)
+	if provider == "" {
+		provider = models.ProviderGooglePhotos
+	}
+
+	tags := strings.Join(req.Tags, ",")
+
+	g, err := db.CreateGallery(h.db, req.Name, req.ThumbnailURL, req.ExternalURL, provider, tags, sourceCreatedAt)
+	if err != nil {
+		http.Error(w, `{"error":"could not create gallery"}`, http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(g)
+}
+
+func (h *Handler) UpdateGalleryTags(w http.ResponseWriter, r *http.Request) {
+	claims := r.Context().Value(middleware.UserClaimsKey).(*auth.Claims)
+	if claims.Role != string(models.RoleAdmin) {
+		http.Error(w, `{"error":"admin only"}`, http.StatusForbidden)
+		return
+	}
+
+	idStr := r.PathValue("id")
+	var id int
+	if _, err := fmt.Sscanf(idStr, "%d", &id); err != nil {
+		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		return
+	}
+
+	var req struct {
+		Tags []string `json:"tags"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, `{"error":"invalid request"}`, http.StatusBadRequest)
+		return
+	}
+
+	tags := strings.Join(req.Tags, ",")
+
+	g, err := db.UpdateGalleryTags(h.db, id, tags)
+	if err != nil {
+		http.Error(w, `{"error":"gallery not found"}`, http.StatusNotFound)
+		return
+	}
+
+	json.NewEncoder(w).Encode(g)
+}
+
+func (h *Handler) DeleteGallery(w http.ResponseWriter, r *http.Request) {
+	claims := r.Context().Value(middleware.UserClaimsKey).(*auth.Claims)
+	if claims.Role != string(models.RoleAdmin) {
+		http.Error(w, `{"error":"admin only"}`, http.StatusForbidden)
+		return
+	}
+
+	idStr := r.PathValue("id")
+	var id int
+	if _, err := fmt.Sscanf(idStr, "%d", &id); err != nil {
+		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		return
+	}
+
+	if err := db.DeleteGallery(h.db, id); err != nil {
+		http.Error(w, `{"error":"gallery not found"}`, http.StatusNotFound)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }

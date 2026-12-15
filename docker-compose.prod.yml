@@ -29,7 +29,10 @@ services:
       SMTP_USER: ${SMTP_USER}
       SMTP_PASSWORD: ${SMTP_PASSWORD}
       SMTP_FROM: ${SMTP_FROM}
+      DATA_DIR: /app/data
       PORT: "8080"
+    volumes:
+      - backend_data:/app/data
     networks:
       - internal
 
@@ -61,6 +64,7 @@ services:
 
 volumes:
   pgdata:
+  backend_data:
   caddy_data:
   caddy_config:
 

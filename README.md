@@ -46,6 +46,8 @@ go run ./cmd/api
 
 The API runs on `http://localhost:8080`. On first start it creates the database tables and seeds an admin user with the credentials from `.env`.
 
+> **Hinweis:** `go run` does not hot-reload. After making backend code changes, stop the running process (`Ctrl+C`) and run `go run ./cmd/api` again.
+
 ### 3. Start the frontend
 
 ```bash

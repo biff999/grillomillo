@@ -20,6 +20,9 @@ backend/.env
 .DS_Store
 Thumbs.db
 
+# Data (cached thumbnails etc.)
+backend/data/
+
 # Go
 *.exe
 *.exe~
