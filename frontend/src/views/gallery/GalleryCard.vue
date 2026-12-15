@@ -68,8 +68,8 @@ async function deleteGallery() {
 </script>
 
 <template>
-  <v-card class="gallery-card">
-    <a :href="gallery.external_url" target="_blank" rel="noopener" class="text-decoration-none">
+  <v-card>
+    <a :href="gallery.external_url" target="_blank" rel="noopener" class="text-decoration-none text-inherit">
       <v-img
         v-if="gallery.thumbnail_url"
         :src="gallery.thumbnail_url"
@@ -77,7 +77,7 @@ async function deleteGallery() {
         height="180"
         cover
       />
-      <div v-else class="bg-surface-variant" style="height: 180px" />
+      <div v-else class="bg-surface-variant h-45" />
       <v-card-item>
         <v-card-title class="text-body-1 font-weight-medium">{{ gallery.name }}</v-card-title>
         <v-card-subtitle>{{ formatDate(gallery.source_created_at) }}</v-card-subtitle>
@@ -140,9 +140,3 @@ async function deleteGallery() {
     </v-card-actions>
   </v-card>
 </template>
-
-<style scoped>
-.gallery-card a {
-  color: inherit;
-}
-</style>

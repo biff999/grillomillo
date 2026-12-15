@@ -38,7 +38,7 @@ async function save() {
 </script>
 
 <template>
-  <div style="max-width: 480px">
+  <div class="max-w-120">
     <h2 class="text-h5 font-weight-bold mb-4">Konto</h2>
 
     <v-card class="pa-4">

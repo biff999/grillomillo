@@ -202,7 +202,7 @@ onMounted(loadTasting)
             min="0"
             hide-details
             density="compact"
-            style="max-width: 140px"
+            class="max-w-35"
           />
           <v-btn type="submit" icon="mdi-plus" color="primary" size="small" :loading="addingItem" :disabled="!newItemName.trim()" />
         </v-form>

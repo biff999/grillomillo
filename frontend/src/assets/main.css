@@ -1,1 +1,18 @@
-@import "tailwindcss";
+/*
+ * Cascade layer order. Must be declared before any Vuetify CSS is loaded,
+ * so this file is imported first in main.ts.
+ *
+ * - Tailwind's preflight is intentionally omitted: Vuetify ships its own
+ *   reset (vuetify-core), and preflight's `* { margin: 0; padding: 0 }`
+ *   would override Vuetify's component spacing.
+ * - Tailwind utilities beat Vuetify component styles, so they can be used
+ *   to adjust Vuetify components.
+ * - Vuetify utilities beat Tailwind utilities. Some class names exist in
+ *   both (e.g. `rounded-md`, `w-100`) and Vuetify adds them to components
+ *   at runtime, so Vuetify's meaning must win on collisions.
+ * - vuetify-final (transitions, forced-colors a11y fixes) stays on top.
+ */
+@layer theme, vuetify-core, vuetify-components, vuetify-overrides, utilities, vuetify-utilities, vuetify-final;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);

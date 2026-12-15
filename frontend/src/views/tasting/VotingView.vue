@@ -87,7 +87,6 @@ onMounted(loadTastings)
         v-for="t in tastings"
         :key="t.id"
         :to="{ name: 'tasting-detail', params: { id: t.id } }"
-        class="tasting-card"
       >
         <v-card-item>
           <template #append>
@@ -112,9 +111,3 @@ onMounted(loadTastings)
     </div>
   </div>
 </template>
-
-<style scoped>
-.tasting-card {
-  cursor: pointer;
-}
-</style>

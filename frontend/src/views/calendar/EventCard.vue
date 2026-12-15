@@ -116,7 +116,7 @@ function statusColor(r: { status: string }) {
       <div v-show="expanded">
         <v-divider />
         <v-card-text>
-          <p v-if="event.description" class="mb-3" style="white-space: pre-line">{{ event.description }}</p>
+          <p v-if="event.description" class="mb-3 whitespace-pre-line">{{ event.description }}</p>
           <p v-if="event.location" class="text-body-2 text-medium-emphasis mb-3">
             <v-icon size="small" class="mr-1">mdi-map-marker</v-icon>{{ event.location }}
           </p>
@@ -189,9 +189,3 @@ function statusColor(r: { status: string }) {
     </v-expand-transition>
   </v-card>
 </template>
-
-<style scoped>
-.cursor-pointer {
-  cursor: pointer;
-}
-</style>

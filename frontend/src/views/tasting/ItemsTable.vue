@@ -37,7 +37,7 @@ function getVoteForUser(item: Item, userId: number): string {
 <template>
   <v-card class="mb-4">
     <div class="text-subtitle-1 font-weight-medium pa-4 pb-0">Artikel &amp; Bewertungen</div>
-    <div style="overflow-x: auto">
+    <div class="overflow-x-auto">
       <v-table density="compact">
         <thead>
           <tr>
@@ -62,7 +62,7 @@ function getVoteForUser(item: Item, userId: number): string {
             <td class="d-none d-sm-table-cell text-medium-emphasis">
               {{ item.price ? `${item.price.toFixed(2)} €` : '–' }}
             </td>
-            <td class="text-center font-weight-bold" style="color: rgb(var(--v-theme-primary))">
+            <td class="text-center font-weight-bold text-primary">
               {{ item.avg_score.toFixed(1) }}
             </td>
             <td v-for="p in participants" :key="p.user_id" class="text-center">
@@ -73,7 +73,7 @@ function getVoteForUser(item: Item, userId: number): string {
                 density="compact"
                 variant="plain"
                 hide-details
-                style="max-width: 70px; display: inline-flex"
+                class="max-w-[70px] inline-flex"
                 @update:model-value="emit('update:vote', item.id, $event)"
               />
               <span v-else>{{ getVoteForUser(item, p.user_id) }}</span>

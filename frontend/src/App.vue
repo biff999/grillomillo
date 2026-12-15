@@ -33,14 +33,14 @@ function onNavClick() {
     <template v-if="auth.isAuthenticated">
       <v-app-bar v-if="!mdAndUp" color="secondary" density="compact">
         <v-app-bar-nav-icon @click="drawer = !drawer" />
-        <img :src="logoUrl" alt="Grillomillo" class="topbar-logo ml-1" />
+        <img :src="logoUrl" alt="Grillomillo" class="h-7 w-auto rounded object-contain shrink-0 ml-1" />
         <v-app-bar-title class="ml-2 font-weight-bold">Grillomillo</v-app-bar-title>
       </v-app-bar>
 
       <v-navigation-drawer v-model="drawer" color="secondary" :permanent="mdAndUp">
         <template v-if="mdAndUp">
           <div class="d-flex align-center pa-4 pb-2">
-            <img :src="logoUrl" alt="Grillomillo" class="sidebar-logo" />
+            <img :src="logoUrl" alt="Grillomillo" class="h-9 w-auto rounded-[6px] shrink-0" />
             <span class="text-h6 font-weight-bold ml-3">Grillomillo</span>
           </div>
 
@@ -81,20 +81,3 @@ function onNavClick() {
     </v-main>
   </v-app>
 </template>
-
-<style scoped>
-.topbar-logo {
-  height: 28px;
-  width: auto;
-  border-radius: 4px;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-
-.sidebar-logo {
-  height: 36px;
-  width: auto;
-  border-radius: 6px;
-  flex-shrink: 0;
-}
-</style>
