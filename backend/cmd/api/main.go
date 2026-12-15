@@ -53,6 +53,7 @@ func main() {
 	}
 
 	scheduler.StartEventReminders(database, emailSender)
+	scheduler.StartBirthdaySync(database, emailSender)
 
 	mux := http.NewServeMux()
 
@@ -94,6 +95,8 @@ func main() {
 	mux.Handle("GET /api/events/{id}/ical", protected(http.HandlerFunc(h.ExportIcal)))
 	mux.Handle("GET /api/rules", protected(http.HandlerFunc(h.GetRules)))
 	mux.Handle("PUT /api/rules", protected(http.HandlerFunc(h.UpdateRules)))
+	mux.Handle("GET /api/notifications/preferences", protected(http.HandlerFunc(h.GetNotificationPreferences)))
+	mux.Handle("PUT /api/notifications/preferences", protected(http.HandlerFunc(h.UpdateNotificationPreferences)))
 
 	port := os.Getenv("PORT")
 	if port == "" {

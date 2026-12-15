@@ -11,13 +11,14 @@ const (
 )
 
 type Event struct {
-	ID          int        `json:"id"`
-	Title       string     `json:"title"`
-	Date        time.Time  `json:"date"`
-	Description *string    `json:"description,omitempty"`
-	Location    *string    `json:"location,omitempty"`
-	CreatedBy   int        `json:"created_by"`
-	CreatedAt   time.Time  `json:"created_at"`
+	ID             int        `json:"id"`
+	Title          string     `json:"title"`
+	Date           time.Time  `json:"date"`
+	Description    *string    `json:"description,omitempty"`
+	Location       *string    `json:"location,omitempty"`
+	CreatedBy      int        `json:"created_by"`
+	CreatedAt      time.Time  `json:"created_at"`
+	BirthdayUserID *int       `json:"birthday_user_id,omitempty"`
 }
 
 type EventResponse struct {

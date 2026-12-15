@@ -16,5 +16,12 @@ type User struct {
 	Password  string    `json:"-"`
 	Name      string    `json:"name"`
 	Role      Role      `json:"role"`
+	Birthday  *string   `json:"birthday,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+type NotificationPreferences struct {
+	UserID            int  `json:"user_id"`
+	EventReminders    bool `json:"event_reminders"`
+	BirthdayReminders bool `json:"birthday_reminders"`
 }

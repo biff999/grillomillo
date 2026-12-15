@@ -14,5 +14,6 @@ export interface EventDetail {
   created_by: number
   creator_name: string
   created_at: string
+  birthday_user_id?: number
   responses: EventResponse[]
 }

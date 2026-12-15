@@ -12,9 +12,9 @@ func CreateEvent(db *sql.DB, title string, date time.Time, description, location
 	err := db.QueryRow(
 		`INSERT INTO events (title, date, description, location, created_by)
 		 VALUES ($1, $2, $3, $4, $5)
-		 RETURNING id, title, date, description, location, created_by, created_at`,
+		 RETURNING id, title, date, description, location, created_by, created_at, birthday_user_id`,
 		title, date, description, location, createdBy,
-	).Scan(&e.ID, &e.Title, &e.Date, &e.Description, &e.Location, &e.CreatedBy, &e.CreatedAt)
+	).Scan(&e.ID, &e.Title, &e.Date, &e.Description, &e.Location, &e.CreatedBy, &e.CreatedAt, &e.BirthdayUserID)
 	if err != nil {
 		return nil, err
 	}
@@ -26,9 +26,9 @@ func UpdateEvent(db *sql.DB, id int, title string, date time.Time, description, 
 	err := db.QueryRow(
 		`UPDATE events SET title = $1, date = $2, description = $3, location = $4
 		 WHERE id = $5
-		 RETURNING id, title, date, description, location, created_by, created_at`,
+		 RETURNING id, title, date, description, location, created_by, created_at, birthday_user_id`,
 		title, date, description, location, id,
-	).Scan(&e.ID, &e.Title, &e.Date, &e.Description, &e.Location, &e.CreatedBy, &e.CreatedAt)
+	).Scan(&e.ID, &e.Title, &e.Date, &e.Description, &e.Location, &e.CreatedBy, &e.CreatedAt, &e.BirthdayUserID)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +52,7 @@ func DeleteEvent(db *sql.DB, id int) error {
 
 func ListEvents(db *sql.DB) ([]models.EventDetail, error) {
 	rows, err := db.Query(`
-		SELECT e.id, e.title, e.date, e.description, e.location, e.created_by, e.created_at, u.name
+		SELECT e.id, e.title, e.date, e.description, e.location, e.created_by, e.created_at, e.birthday_user_id, u.name
 		FROM events e
 		JOIN users u ON u.id = e.created_by
 		ORDER BY e.date ASC`)
@@ -64,7 +64,7 @@ func ListEvents(db *sql.DB) ([]models.EventDetail, error) {
 	var events []models.EventDetail
 	for rows.Next() {
 		var ed models.EventDetail
-		if err := rows.Scan(&ed.ID, &ed.Title, &ed.Date, &ed.Description, &ed.Location, &ed.CreatedBy, &ed.CreatedAt, &ed.CreatorName); err != nil {
+		if err := rows.Scan(&ed.ID, &ed.Title, &ed.Date, &ed.Description, &ed.Location, &ed.CreatedBy, &ed.CreatedAt, &ed.BirthdayUserID, &ed.CreatorName); err != nil {
 			return nil, err
 		}
 		events = append(events, ed)
@@ -88,11 +88,11 @@ func ListEvents(db *sql.DB) ([]models.EventDetail, error) {
 func GetEvent(db *sql.DB, id int) (*models.EventDetail, error) {
 	ed := &models.EventDetail{}
 	err := db.QueryRow(`
-		SELECT e.id, e.title, e.date, e.description, e.location, e.created_by, e.created_at, u.name
+		SELECT e.id, e.title, e.date, e.description, e.location, e.created_by, e.created_at, e.birthday_user_id, u.name
 		FROM events e
 		JOIN users u ON u.id = e.created_by
 		WHERE e.id = $1`, id,
-	).Scan(&ed.ID, &ed.Title, &ed.Date, &ed.Description, &ed.Location, &ed.CreatedBy, &ed.CreatedAt, &ed.CreatorName)
+	).Scan(&ed.ID, &ed.Title, &ed.Date, &ed.Description, &ed.Location, &ed.CreatedBy, &ed.CreatedAt, &ed.BirthdayUserID, &ed.CreatorName)
 	if err != nil {
 		return nil, err
 	}

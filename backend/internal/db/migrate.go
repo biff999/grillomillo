@@ -90,6 +90,18 @@ func Migrate(db *sql.DB) error {
 			used_at TIMESTAMPTZ,
 			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 		);
+
+		ALTER TABLE users ADD COLUMN IF NOT EXISTS birthday DATE;
+
+		CREATE TABLE IF NOT EXISTS notification_preferences (
+			user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+			event_reminders BOOLEAN NOT NULL DEFAULT TRUE,
+			birthday_reminders BOOLEAN NOT NULL DEFAULT TRUE
+		);
+
+		-- Track which birthday events were auto-generated so we can clean up
+		ALTER TABLE events ADD COLUMN IF NOT EXISTS birthday_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE;
+		ALTER TABLE events ADD COLUMN IF NOT EXISTS birthday_notified_at TIMESTAMPTZ;
 	`)
 	return err
 }

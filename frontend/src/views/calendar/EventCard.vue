@@ -18,7 +18,10 @@ const emit = defineEmits<{
 
 const auth = useAuthStore()
 
+const isBirthday = !!props.event.birthday_user_id
+
 function canEdit() {
+  if (isBirthday) return false
   return props.event.created_by === auth.user?.id || auth.isAdmin
 }
 
@@ -89,7 +92,14 @@ async function downloadIcal() {
     <v-card-item class="cursor-pointer" @click="emit('toggle')">
       <template #prepend>
         <v-icon
-          v-if="past"
+          v-if="isBirthday"
+          color="primary"
+          class="mr-3"
+        >
+          mdi-cake-variant
+        </v-icon>
+        <v-icon
+          v-else-if="past"
           color="medium-emphasis"
           class="mr-3"
         >
@@ -165,7 +175,7 @@ async function downloadIcal() {
         <v-divider />
         <v-card-text>
           <div v-if="!past" class="text-caption text-medium-emphasis mb-3">
-            Erstellt von {{ event.creator_name }}
+            {{ isBirthday ? 'Automatisch generiert' : `Erstellt von ${event.creator_name}` }}
           </div>
 
           <!-- Response list -->

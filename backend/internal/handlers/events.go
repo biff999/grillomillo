@@ -139,12 +139,16 @@ func (h *Handler) DeleteEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	creatorID, err := db.GetEventCreator(h.db, id)
+	event, err := db.GetEvent(h.db, id)
 	if err != nil {
 		http.Error(w, `{"error":"event not found"}`, http.StatusNotFound)
 		return
 	}
-	if creatorID != claims.UserID && claims.Role != string(models.RoleAdmin) {
+	if event.BirthdayUserID != nil {
+		http.Error(w, `{"error":"birthday events cannot be deleted"}`, http.StatusForbidden)
+		return
+	}
+	if event.CreatedBy != claims.UserID && claims.Role != string(models.RoleAdmin) {
 		http.Error(w, `{"error":"not authorized"}`, http.StatusForbidden)
 		return
 	}

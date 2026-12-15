@@ -28,10 +28,12 @@ func GetPendingReminders(db *sql.DB) ([]PendingReminder, error) {
 		FROM event_responses er
 		JOIN events e ON e.id = er.event_id
 		JOIN users u ON u.id = er.user_id
+		LEFT JOIN notification_preferences np ON np.user_id = u.id
 		WHERE er.status = 'accepted'
 		  AND er.reminder_sent_at IS NULL
 		  AND e.date >= $1
-		  AND e.date < $2`,
+		  AND e.date < $2
+		  AND COALESCE(np.event_reminders, TRUE) = TRUE`,
 		from, to,
 	)
 	if err != nil {

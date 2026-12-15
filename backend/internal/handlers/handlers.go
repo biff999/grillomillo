@@ -77,7 +77,8 @@ func (h *Handler) UpdateMe(w http.ResponseWriter, r *http.Request) {
 	claims := r.Context().Value(middleware.UserClaimsKey).(*auth.Claims)
 
 	var req struct {
-		Name string `json:"name"`
+		Name     string  `json:"name"`
+		Birthday *string `json:"birthday"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid request"}`, http.StatusBadRequest)
@@ -88,12 +89,52 @@ func (h *Handler) UpdateMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := db.UpdateUserName(h.db, claims.UserID, req.Name)
+	// Validate birthday format if provided
+	if req.Birthday != nil && *req.Birthday != "" {
+		if _, err := time.Parse("2006-01-02", *req.Birthday); err != nil {
+			http.Error(w, `{"error":"invalid birthday format, use YYYY-MM-DD"}`, http.StatusBadRequest)
+			return
+		}
+	} else {
+		req.Birthday = nil
+	}
+
+	user, err := db.UpdateUserProfile(h.db, claims.UserID, req.Name, req.Birthday)
 	if err != nil {
 		http.Error(w, `{"error":"could not update profile"}`, http.StatusInternalServerError)
 		return
 	}
 	json.NewEncoder(w).Encode(user)
+}
+
+func (h *Handler) GetNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+	claims := r.Context().Value(middleware.UserClaimsKey).(*auth.Claims)
+	prefs, err := db.GetNotificationPreferences(h.db, claims.UserID)
+	if err != nil {
+		http.Error(w, `{"error":"internal error"}`, http.StatusInternalServerError)
+		return
+	}
+	json.NewEncoder(w).Encode(prefs)
+}
+
+func (h *Handler) UpdateNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+	claims := r.Context().Value(middleware.UserClaimsKey).(*auth.Claims)
+
+	var req struct {
+		EventReminders    bool `json:"event_reminders"`
+		BirthdayReminders bool `json:"birthday_reminders"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, `{"error":"invalid request"}`, http.StatusBadRequest)
+		return
+	}
+
+	prefs, err := db.UpsertNotificationPreferences(h.db, claims.UserID, req.EventReminders, req.BirthdayReminders)
+	if err != nil {
+		http.Error(w, `{"error":"could not update preferences"}`, http.StatusInternalServerError)
+		return
+	}
+	json.NewEncoder(w).Encode(prefs)
 }
 
 func (h *Handler) InviteUser(w http.ResponseWriter, r *http.Request) {

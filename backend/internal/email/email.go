@@ -84,6 +84,22 @@ Bis bald!`, userName, eventTitle, eventDate, locationLine)
 	return smtp.SendMail(addr, s.auth, s.cfg.From, []string{toEmail}, []byte(msg))
 }
 
+func (s *Sender) SendBirthdayNotification(toEmail, recipientName, birthdayUserName string) error {
+	subject := fmt.Sprintf("%s hat heute Geburtstag!", birthdayUserName)
+
+	body := fmt.Sprintf(`Hey %s!
+
+%s hat heute Geburtstag! Vergiss nicht zu gratulieren!
+
+Bis bald!`, recipientName, birthdayUserName)
+
+	msg := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s",
+		s.cfg.From, toEmail, subject, body)
+
+	addr := fmt.Sprintf("%s:%s", s.cfg.Host, s.cfg.Port)
+	return smtp.SendMail(addr, s.auth, s.cfg.From, []string{toEmail}, []byte(msg))
+}
+
 func (s *Sender) SendPasswordReset(toEmail, token, baseURL string) error {
 	resetURL := fmt.Sprintf("%s/reset-password/%s", baseURL, token)
 
