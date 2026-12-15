@@ -3,20 +3,10 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
+import type { TastingEntry } from './types'
 
 const auth = useAuthStore()
 const router = useRouter()
-
-interface TastingEntry {
-  id: number
-  name: string
-  created_by: number
-  creator_name: string
-  created_at: string
-  locked: boolean
-  item_count: number
-  participant_count: number
-}
 
 const tastings = ref<TastingEntry[]>([])
 const showForm = ref(false)

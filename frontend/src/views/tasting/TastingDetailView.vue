@@ -3,44 +3,12 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
+import type { TastingDetail, Vote } from './types'
+import ItemsTable from './ItemsTable.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
 const tastingId = Number(route.params.id)
-
-interface Vote {
-  user_id: number
-  user_name: string
-  score: number
-}
-
-interface Item {
-  id: number
-  tasting_id: number
-  name: string
-  price?: number
-  votes: Vote[]
-  avg_score: number
-  rank: number
-}
-
-interface Participant {
-  tasting_id: number
-  user_id: number
-  user_name: string
-  joined_at: string
-}
-
-interface TastingDetail {
-  id: number
-  name: string
-  created_by: number
-  creator_name: string
-  created_at: string
-  locked: boolean
-  items: Item[]
-  participants: Participant[]
-}
 
 const tasting = ref<TastingDetail | null>(null)
 const loading = ref(true)
@@ -58,16 +26,6 @@ const isParticipant = computed(() =>
   tasting.value?.participants.some((p) => p.user_id === auth.user?.id) ?? false,
 )
 const isLocked = computed(() => tasting.value?.locked ?? false)
-
-const sortedItems = computed(() => {
-  if (!tasting.value?.items) return []
-  return [...tasting.value.items].sort((a, b) => a.rank - b.rank)
-})
-
-const scoreOptions = Array.from({ length: 21 }, (_, i) => {
-  const val = i * 0.5
-  return { title: val % 1 === 0 ? val.toString() : val.toFixed(1), value: val }
-})
 
 const voterTotals = computed(() => {
   if (!tasting.value?.items) return []
@@ -176,17 +134,16 @@ async function submitVotes() {
   }
 }
 
+function updateVote(itemId: number, score: number) {
+  myVotes.value[itemId] = score
+}
+
 function formatDate(dateStr: string) {
   return new Date(dateStr).toLocaleDateString('de-DE', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
   })
-}
-
-function getVoteForUser(item: Item, userId: number): string {
-  const vote = item.votes?.find((v) => v.user_id === userId)
-  return vote ? vote.score.toFixed(1) : '–'
 }
 
 onMounted(loadTasting)
@@ -252,63 +209,19 @@ onMounted(loadTasting)
       </v-card>
 
       <!-- Items table -->
-      <v-card v-if="tasting.items && tasting.items.length > 0" class="mb-4">
-        <div class="text-subtitle-1 font-weight-medium pa-4 pb-0">Artikel &amp; Bewertungen</div>
-        <div style="overflow-x: auto">
-          <v-table density="compact">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Artikel</th>
-                <th class="d-none d-sm-table-cell">Preis</th>
-                <th class="text-center">⌀</th>
-                <th
-                  v-for="p in tasting.participants"
-                  :key="p.user_id"
-                  class="text-center"
-                >
-                  {{ p.user_name.split(' ')[0] }}
-                </th>
-                <th v-if="isCreator && !isLocked"></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="item in sortedItems" :key="item.id">
-                <td class="text-medium-emphasis font-weight-bold">{{ item.rank }}</td>
-                <td>{{ item.name }}</td>
-                <td class="d-none d-sm-table-cell text-medium-emphasis">
-                  {{ item.price ? `${item.price.toFixed(2)} €` : '–' }}
-                </td>
-                <td class="text-center font-weight-bold" style="color: rgb(var(--v-theme-primary))">
-                  {{ item.avg_score.toFixed(1) }}
-                </td>
-                <td v-for="p in tasting.participants" :key="p.user_id" class="text-center">
-                  <v-select
-                    v-if="p.user_id === auth.user?.id && isParticipant && !isLocked"
-                    :model-value="myVotes[item.id]"
-                    :items="scoreOptions"
-                    density="compact"
-                    variant="plain"
-                    hide-details
-                    style="max-width: 70px; display: inline-flex"
-                    @update:model-value="myVotes[item.id] = $event"
-                  />
-                  <span v-else>{{ getVoteForUser(item, p.user_id) }}</span>
-                </td>
-                <td v-if="isCreator && !isLocked">
-                  <v-btn icon="mdi-close" size="x-small" variant="text" color="error" @click="removeItem(item.id)" />
-                </td>
-              </tr>
-            </tbody>
-          </v-table>
-        </div>
-
-        <v-card-actions v-if="isParticipant && !isLocked">
-          <v-btn color="primary" :loading="submittingVotes" @click="submitVotes">
-            Bewertungen speichern
-          </v-btn>
-        </v-card-actions>
-      </v-card>
+      <ItemsTable
+        v-if="tasting.items && tasting.items.length > 0"
+        :items="tasting.items"
+        :participants="tasting.participants"
+        :is-creator="isCreator"
+        :is-participant="isParticipant"
+        :is-locked="isLocked"
+        :my-votes="myVotes"
+        :submitting-votes="submittingVotes"
+        @update:vote="updateVote"
+        @remove-item="removeItem"
+        @submit-votes="submitVotes"
+      />
 
       <div v-else class="text-center text-medium-emphasis pa-4">
         Noch keine Artikel vorhanden.

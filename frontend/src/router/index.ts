@@ -18,31 +18,31 @@ const router = createRouter({
     {
       path: '/',
       name: 'home',
-      component: () => import('@/views/CalendarView.vue'),
+      component: () => import('@/views/calendar/CalendarView.vue'),
       meta: { requiresAuth: true },
     },
     {
       path: '/calendar',
       name: 'calendar',
-      component: () => import('@/views/CalendarView.vue'),
+      component: () => import('@/views/calendar/CalendarView.vue'),
       meta: { requiresAuth: true },
     },
     {
       path: '/gallery',
       name: 'gallery',
-      component: () => import('@/views/GalleryView.vue'),
+      component: () => import('@/views/gallery/GalleryView.vue'),
       meta: { requiresAuth: true },
     },
     {
       path: '/voting',
       name: 'voting',
-      component: () => import('@/views/VotingView.vue'),
+      component: () => import('@/views/tasting/VotingView.vue'),
       meta: { requiresAuth: true },
     },
     {
       path: '/voting/:id',
       name: 'tasting-detail',
-      component: () => import('@/views/TastingDetailView.vue'),
+      component: () => import('@/views/tasting/TastingDetailView.vue'),
       meta: { requiresAuth: true },
     },
     {
