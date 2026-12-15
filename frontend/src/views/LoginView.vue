@@ -51,8 +51,11 @@ async function handleLogin() {
         <v-alert v-if="error" type="error" density="compact" class="mb-4">
           {{ error }}
         </v-alert>
-        <v-btn type="submit" color="primary" size="large" block>
+        <v-btn type="submit" color="primary" size="large" block class="mb-3">
           Anmelden
+        </v-btn>
+        <v-btn to="/forgot-password" variant="text" size="small">
+          Passwort vergessen?
         </v-btn>
       </v-form>
     </v-card>

@@ -79,6 +79,15 @@ func Migrate(db *sql.DB) error {
 		INSERT INTO rules (id, content) VALUES (1, '') ON CONFLICT DO NOTHING;
 
 		ALTER TABLE invites ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'member';
+
+		CREATE TABLE IF NOT EXISTS password_resets (
+			id SERIAL PRIMARY KEY,
+			email TEXT NOT NULL,
+			token TEXT UNIQUE NOT NULL,
+			expires_at TIMESTAMPTZ NOT NULL,
+			used_at TIMESTAMPTZ,
+			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		);
 	`)
 	return err
 }

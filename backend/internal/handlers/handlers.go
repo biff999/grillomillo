@@ -218,6 +218,101 @@ func (h *Handler) SetupAccount(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *Handler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Email string `json:"email"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, `{"error":"invalid request"}`, http.StatusBadRequest)
+		return
+	}
+
+	// Always return success to avoid leaking whether the email exists
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]string{
+		"message": "Falls ein Konto mit dieser E-Mail existiert, wurde ein Link zum Zurücksetzen gesendet.",
+	})
+
+	if req.Email == "" {
+		return
+	}
+
+	// Check if user exists, silently return if not
+	if _, err := db.GetUserByEmail(h.db, req.Email); err != nil {
+		return
+	}
+
+	reset, err := db.CreatePasswordReset(h.db, req.Email)
+	if err != nil {
+		log.Printf("ERROR creating password reset for %s: %v", req.Email, err)
+		return
+	}
+
+	go func() {
+		if err := h.emailSender.SendPasswordReset(req.Email, reset.Token, h.baseURL); err != nil {
+			log.Printf("ERROR sending password reset email to %s: %v", req.Email, err)
+		} else {
+			log.Printf("password reset email sent to %s", req.Email)
+		}
+	}()
+}
+
+func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Token    string `json:"token"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, `{"error":"invalid request"}`, http.StatusBadRequest)
+		return
+	}
+
+	if req.Password == "" {
+		http.Error(w, `{"error":"password is required"}`, http.StatusBadRequest)
+		return
+	}
+
+	if len(req.Password) < 8 {
+		http.Error(w, `{"error":"password must be at least 8 characters"}`, http.StatusBadRequest)
+		return
+	}
+
+	reset, err := db.GetPasswordResetByToken(h.db, req.Token)
+	if err != nil {
+		http.Error(w, `{"error":"invalid or expired link"}`, http.StatusBadRequest)
+		return
+	}
+
+	if reset.UsedAt != nil {
+		http.Error(w, `{"error":"link already used"}`, http.StatusBadRequest)
+		return
+	}
+
+	if time.Now().After(reset.ExpiresAt) {
+		http.Error(w, `{"error":"link has expired"}`, http.StatusBadRequest)
+		return
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	if err != nil {
+		http.Error(w, `{"error":"internal error"}`, http.StatusInternalServerError)
+		return
+	}
+
+	if err := db.UpdateUserPassword(h.db, reset.Email, string(hash)); err != nil {
+		http.Error(w, `{"error":"could not update password"}`, http.StatusInternalServerError)
+		return
+	}
+
+	if err := db.MarkPasswordResetUsed(h.db, reset.ID); err != nil {
+		log.Printf("ERROR marking password reset used: %v", err)
+	}
+
+	json.NewEncoder(w).Encode(map[string]string{
+		"message": "Passwort wurde zurückgesetzt.",
+	})
+}
+
 func (h *Handler) ListMembers(w http.ResponseWriter, r *http.Request) {
 	users, err := db.ListUsers(h.db)
 	if err != nil {

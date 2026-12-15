@@ -60,3 +60,29 @@ Bis bald!`, setupURL)
 	}
 	return nil
 }
+
+func (s *Sender) SendPasswordReset(toEmail, token, baseURL string) error {
+	resetURL := fmt.Sprintf("%s/reset-password/%s", baseURL, token)
+
+	subject := "Passwort zurücksetzen – Grillomillo"
+	body := fmt.Sprintf(`Hey!
+
+Du hast angefordert, dein Passwort bei Grillomillo zurückzusetzen. Klicke auf den folgenden Link:
+
+%s
+
+Dieser Link ist 1 Stunde gültig. Falls du das nicht warst, kannst du diese E-Mail ignorieren.
+
+Bis bald!`, resetURL)
+
+	msg := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s",
+		s.cfg.From, toEmail, subject, body)
+
+	addr := fmt.Sprintf("%s:%s", s.cfg.Host, s.cfg.Port)
+
+	err := smtp.SendMail(addr, s.auth, s.cfg.From, []string{toEmail}, []byte(msg))
+	if err != nil {
+		return fmt.Errorf("SMTP SendMail failed: %w", err)
+	}
+	return nil
+}
