@@ -11,6 +11,11 @@ const router = createRouter({
       component: LoginView,
     },
     {
+      path: '/setup-account/:token',
+      name: 'setup-account',
+      component: () => import('@/views/SetupAccountView.vue'),
+    },
+    {
       path: '/',
       name: 'home',
       component: () => import('@/views/CalendarView.vue'),

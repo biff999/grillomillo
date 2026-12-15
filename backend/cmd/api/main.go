@@ -7,6 +7,7 @@ import (
 
 	"github.com/biff999/grillomillo/backend/internal/auth"
 	"github.com/biff999/grillomillo/backend/internal/db"
+	"github.com/biff999/grillomillo/backend/internal/email"
 	"github.com/biff999/grillomillo/backend/internal/handlers"
 	"github.com/biff999/grillomillo/backend/internal/middleware"
 )
@@ -32,12 +33,26 @@ func main() {
 	}
 	tokenService := auth.NewTokenService(jwtSecret)
 
+	emailSender := email.NewSender(email.Config{
+		Host:     os.Getenv("SMTP_HOST"),
+		Port:     os.Getenv("SMTP_PORT"),
+		User:     os.Getenv("SMTP_USER"),
+		Password: os.Getenv("SMTP_PASSWORD"),
+		From:     os.Getenv("SMTP_FROM"),
+	})
+
+	baseURL := os.Getenv("BASE_URL")
+	if baseURL == "" {
+		baseURL = "http://localhost:5173"
+	}
+
 	mux := http.NewServeMux()
 
-	h := handlers.New(database, tokenService)
+	h := handlers.New(database, tokenService, emailSender, baseURL)
 
 	// Public routes
 	mux.HandleFunc("POST /api/auth/login", h.Login)
+	mux.HandleFunc("POST /api/auth/setup", h.SetupAccount)
 
 	// Protected routes
 	protected := middleware.Auth(tokenService)
