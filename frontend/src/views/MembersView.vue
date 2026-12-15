@@ -92,38 +92,47 @@ onMounted(fetchMembers)
 </template>
 
 <style scoped>
+h2 {
+  margin-bottom: var(--space-xl);
+}
+
 .invite-section {
-  background: #f8f9fa;
-  padding: 1.25rem;
-  border-radius: 8px;
-  margin-bottom: 2rem;
+  background: var(--color-bg-surface);
+  padding: var(--space-xl);
+  border-radius: var(--radius-lg);
+  margin-bottom: var(--space-2xl);
 }
 
 .invite-section h3 {
-  margin: 0 0 0.75rem;
+  margin: 0 0 var(--space-md);
 }
 
 .invite-form {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-sm);
 }
 
 .invite-form input {
   flex: 1;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  font-size: 0.95rem;
+  padding: var(--space-md) var(--space-md);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-base);
+  font-family: var(--font-family);
+  background: var(--color-input-bg);
+  color: var(--color-input-text);
 }
 
 .invite-form button {
-  padding: 0.6rem 1.25rem;
-  background: #1a1a2e;
-  color: #fff;
+  padding: var(--space-md) var(--space-xl);
+  background: var(--color-btn-bg);
+  color: var(--color-btn-text);
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   white-space: nowrap;
+  font-family: var(--font-family);
+  font-weight: var(--font-weight-semibold);
 }
 
 .invite-form button:disabled {
@@ -132,17 +141,17 @@ onMounted(fetchMembers)
 }
 
 .invite-form button:hover:not(:disabled) {
-  background: #16213e;
+  background: var(--color-btn-bg-hover);
 }
 
 .success {
-  color: #27ae60;
-  margin: 0.5rem 0 0;
+  color: var(--color-success);
+  margin: var(--space-sm) 0 0;
 }
 
 .error {
-  color: #e74c3c;
-  margin: 0.5rem 0 0;
+  color: var(--color-error);
+  margin: var(--space-sm) 0 0;
 }
 
 .members-table {
@@ -153,14 +162,14 @@ onMounted(fetchMembers)
 .members-table th,
 .members-table td {
   text-align: left;
-  padding: 0.75rem;
-  border-bottom: 1px solid #eee;
+  padding: var(--space-md);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .members-table th {
-  font-weight: 600;
-  color: #666;
-  font-size: 0.85rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }

@@ -1,1 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 261.76 226.69"><path d="M161.096.001l-30.225 52.351L100.647.001H-.005l130.877 226.688L261.749.001z" fill="#41b883"/><path d="M161.096.001l-30.225 52.351L100.647.001H52.346l78.526 136.01L209.398.001z" fill="#34495e"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120">
+  <defs>
+    <clipPath id="left"><rect x="0" y="0" width="100" height="120"/></clipPath>
+    <clipPath id="right"><rect x="100" y="0" width="100" height="120"/></clipPath>
+  </defs>
+  <!-- Rounded rectangle background -->
+  <rect width="200" height="120" rx="16" fill="#1b1464"/>
+  <rect width="200" height="120" rx="16" fill="#c8102e" clip-path="url(#right)"/>
+  <!-- Person silhouette drinking from bottle -->
+  <g fill="#ffffff">
+    <!-- Head tilted back -->
+    <ellipse cx="92" cy="30" rx="11" ry="12"/>
+    <!-- Neck -->
+    <rect x="88" y="40" width="10" height="8" rx="3"/>
+    <!-- Torso -->
+    <path d="M 78 48 C 78 48, 82 46, 93 46 C 104 46, 108 48, 108 48 L 112 95 C 112 95, 105 100, 93 100 C 81 100, 74 95, 74 95 Z"/>
+    <!-- Left arm (resting) -->
+    <path d="M 78 52 C 72 58, 68 70, 70 80 C 71 84, 74 83, 74 80 C 75 72, 78 62, 82 56 Z"/>
+    <!-- Right arm raised holding bottle to mouth -->
+    <path d="M 108 52 C 112 48, 116 40, 118 34 C 120 28, 118 24, 114 22 C 112 21, 108 24, 106 28 L 100 42 Z"/>
+    <!-- Bottle at mouth -->
+    <rect x="109" y="6" width="8" height="18" rx="3"/>
+    <rect x="111" y="1" width="4" height="7" rx="1.5"/>
+    <!-- Legs -->
+    <path d="M 82 95 L 76 118 L 84 118 L 88 100 Z"/>
+    <path d="M 102 95 L 108 118 L 100 118 L 96 100 Z"/>
+  </g>
+</svg>

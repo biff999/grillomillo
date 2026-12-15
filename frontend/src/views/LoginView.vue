@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import logoUrl from '@/assets/logo.svg'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -23,6 +24,7 @@ async function handleLogin() {
 <template>
   <div class="login-container">
     <div class="login-card">
+      <img :src="logoUrl" alt="Grillomillo" class="logo" />
       <h1>Grillomillo</h1>
       <p class="subtitle">Members Area</p>
       <form @submit.prevent="handleLogin">
@@ -44,54 +46,64 @@ async function handleLogin() {
 }
 
 .login-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 2.5rem;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.1);
+  background: var(--color-bg-raised);
+  border-radius: var(--radius-xl);
+  padding: var(--space-3xl);
+  box-shadow: var(--shadow-card);
   width: 100%;
   max-width: 380px;
   text-align: center;
 }
 
+.logo {
+  height: 72px;
+  margin-bottom: var(--space-lg);
+}
+
 h1 {
-  margin: 0 0 0.25rem;
-  font-size: 1.8rem;
+  margin: 0 0 var(--space-xs);
+  font-size: var(--font-size-2xl);
 }
 
 .subtitle {
-  color: #888;
-  margin-bottom: 1.5rem;
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-xl);
 }
 
 form {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-md);
 }
 
 input {
-  padding: 0.75rem;
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  font-size: 1rem;
+  padding: var(--space-md);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-base);
+  font-family: var(--font-family);
+  background: var(--color-input-bg);
+  color: var(--color-input-text);
 }
 
 button {
-  padding: 0.75rem;
-  background: #1a1a2e;
-  color: #fff;
+  padding: var(--space-md);
+  background: var(--color-btn-bg);
+  color: var(--color-btn-text);
   border: none;
-  border-radius: 6px;
-  font-size: 1rem;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-base);
+  font-family: var(--font-family);
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
 }
 
 button:hover {
-  background: #16213e;
+  background: var(--color-btn-bg-hover);
 }
 
 .error {
-  color: #e74c3c;
+  color: var(--color-error);
   margin: 0;
 }
 </style>
