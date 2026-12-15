@@ -66,19 +66,14 @@ Einen DNS-A-Record für die Domain auf die IP des VPS setzen:
 grillomillo.de  →  A  →  <VPS-IP>
 ```
 
-Caddy kümmert sich automatisch um HTTPS-Zertifikate via Let's Encrypt.
+#### Caddy-Konfiguration
 
-Falls die Domain nicht `grillomillo.de` ist, muss das `Caddyfile` angepasst werden:
+Auf dem VPS läuft ein gemeinsamer Caddy-Container unter `/opt/caddy`, der alle Projekte bedient. Die grillomillo-Dienste werden über das externe Docker-Netzwerk `proxy` angebunden.
 
-```bash
-# Caddyfile bearbeiten
-nano Caddyfile
-```
-
-Den Domainnamen in der ersten Zeile ändern:
+Den grillomillo-Block in `/opt/caddy/Caddyfile` hinzufügen:
 
 ```
-meine-domain.de {
+grillomillo.de {
     handle /api/* {
         reverse_proxy backend:8080
     }
@@ -86,14 +81,27 @@ meine-domain.de {
     handle {
         reverse_proxy frontend:80
     }
+
+    header {
+        Strict-Transport-Security "max-age=31536000;"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "same-origin"
+    }
+
+    encode gzip
 }
 ```
 
-Nach Änderungen am `Caddyfile` muss der Caddy-Container neu gestartet werden:
+Falls die Domain nicht `grillomillo.de` ist, den Domainnamen in der ersten Zeile anpassen.
+
+Nach Änderungen am Caddyfile muss der Caddy-Container neu gestartet werden:
 
 ```bash
-docker compose -f docker-compose.prod.yml restart caddy
+cd /opt/caddy && docker compose restart caddy
 ```
+
+Caddy kümmert sich automatisch um HTTPS-Zertifikate via Let's Encrypt.
 
 ### 5. Starten
 
@@ -108,7 +116,6 @@ Beim ersten Start passiert folgendes:
 | `db` | PostgreSQL-Datenbank (Tabellen werden automatisch erstellt) |
 | `backend` | Go API-Server (erstellt Admin-User beim ersten Start) |
 | `frontend` | Vue-App, ausgeliefert über nginx |
-| `caddy` | Reverse Proxy mit automatischem HTTPS |
 
 ### 6. Prüfen
 

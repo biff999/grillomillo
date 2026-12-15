@@ -36,6 +36,7 @@ services:
       - backend_data:/app/data
     networks:
       - internal
+      - proxy
 
   frontend:
     build:
@@ -46,28 +47,13 @@ services:
     restart: unless-stopped
     networks:
       - internal
-
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - backend
-      - frontend
-    networks:
-      - internal
+      - proxy
 
 volumes:
   pgdata:
   backend_data:
-  caddy_data:
-  caddy_config:
 
 networks:
   internal:
+  proxy:
+    external: true
