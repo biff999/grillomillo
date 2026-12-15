@@ -1,0 +1,197 @@
+# Deployment auf einem VPS
+
+Anleitung für das Deployment auf einem frischen Ubuntu/Debian VPS (z.B. Hetzner Cloud) mit einer eigenen Domain.
+
+## Voraussetzungen
+
+- Ein VPS mit Ubuntu 22.04+ oder Debian 12+
+- Eine Domain mit DNS-Zugriff
+- SMTP-Zugangsdaten für den E-Mail-Versand
+
+## Ersteinrichtung
+
+### 1. Server vorbereiten
+
+```bash
+# Docker installieren
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker $USER
+
+# Ausloggen und wieder einloggen, dann prüfen:
+docker --version
+
+# Docker Compose Plugin installieren (falls nicht enthalten)
+sudo apt install docker-compose-plugin
+
+# Git installieren
+sudo apt install git
+```
+
+### 2. Repository klonen
+
+```bash
+git clone https://github.com/biff999/grillomillo.git
+cd grillomillo
+```
+
+### 3. Umgebungsvariablen konfigurieren
+
+```bash
+cp .env.prod.example .env
+```
+
+Die `.env`-Datei öffnen und **alle** Werte setzen:
+
+| Variable | Beschreibung |
+|---|---|
+| `POSTGRES_PASSWORD` | Starkes Passwort für die Datenbank (z.B. `openssl rand -hex 24`) |
+| `JWT_SECRET` | Langer zufälliger String für Auth-Tokens (z.B. `openssl rand -hex 32`) |
+| `ADMIN_EMAIL` | E-Mail für den initialen Admin-Account |
+| `ADMIN_PASSWORD` | Passwort für den initialen Admin-Account |
+| `BASE_URL` | Domain mit https, z.B. `https://grillomillo.de` |
+| `SMTP_HOST` | SMTP-Server (z.B. `smtp.webgo.de`) |
+| `SMTP_PORT` | SMTP-Port, in der Regel `587` |
+| `SMTP_USER` | SMTP-Login (z.B. `noreply@grillomillo.de`) |
+| `SMTP_PASSWORD` | SMTP-Passwort |
+| `SMTP_FROM` | Absender-Adresse für E-Mails |
+| `VITE_API_URL` | Öffentliche API-URL, z.B. `https://grillomillo.de/api` |
+
+### 4. Domain konfigurieren
+
+Einen DNS-A-Record für die Domain auf die IP des VPS setzen:
+
+```
+grillomillo.de  →  A  →  <VPS-IP>
+```
+
+Caddy kümmert sich automatisch um HTTPS-Zertifikate via Let's Encrypt.
+
+Falls die Domain nicht `grillomillo.de` ist, muss das `Caddyfile` angepasst werden:
+
+```bash
+# Caddyfile bearbeiten
+nano Caddyfile
+```
+
+Den Domainnamen in der ersten Zeile ändern:
+
+```
+meine-domain.de {
+    handle /api/* {
+        reverse_proxy backend:8080
+    }
+
+    handle {
+        reverse_proxy frontend:80
+    }
+}
+```
+
+### 5. Starten
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Beim ersten Start passiert folgendes:
+
+| Service | Rolle |
+|---|---|
+| `db` | PostgreSQL-Datenbank (Tabellen werden automatisch erstellt) |
+| `backend` | Go API-Server (erstellt Admin-User beim ersten Start) |
+| `frontend` | Vue-App, ausgeliefert über nginx |
+| `caddy` | Reverse Proxy mit automatischem HTTPS |
+
+### 6. Prüfen
+
+```bash
+# Alle Container prüfen
+docker compose -f docker-compose.prod.yml ps
+
+# Backend-Logs ansehen
+docker compose -f docker-compose.prod.yml logs backend
+
+# Caddy-Logs ansehen (bei Zertifikatsproblemen)
+docker compose -f docker-compose.prod.yml logs caddy
+```
+
+Die App ist unter `https://grillomillo.de` erreichbar, sobald DNS propagiert ist und Caddy das Zertifikat geholt hat. Einloggen mit den Admin-Zugangsdaten aus der `.env`.
+
+---
+
+## Updates einspielen
+
+```bash
+cd grillomillo
+git pull
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+- Das Datenbank-Volume (`pgdata`) bleibt erhalten — nur Backend und Frontend werden neu gebaut.
+- Datenbank-Migrationen laufen automatisch beim Start des Backends.
+- Der Neustart dauert in der Regel nur wenige Sekunden.
+
+Bei größeren Updates empfiehlt es sich, vorher ein Backup zu erstellen (siehe unten).
+
+---
+
+## Backups
+
+### Backup erstellen
+
+```bash
+docker compose -f docker-compose.prod.yml exec db \
+  pg_dump -U grillomillo grillomillo > backup_$(date +%Y%m%d_%H%M%S).sql
+```
+
+Das erstellt eine Datei wie `backup_20261215_143022.sql` im aktuellen Verzeichnis.
+
+### Automatische Backups (Cronjob)
+
+Tägliches Backup um 3:00 Uhr mit Aufbewahrung der letzten 30 Tage:
+
+```bash
+crontab -e
+```
+
+Folgende Zeile hinzufügen:
+
+```
+0 3 * * * cd /root/grillomillo && docker compose -f docker-compose.prod.yml exec -T db pg_dump -U grillomillo grillomillo > /root/backups/grillomillo_$(date +\%Y\%m\%d).sql && find /root/backups -name "grillomillo_*.sql" -mtime +30 -delete
+```
+
+Das Backup-Verzeichnis muss vorher erstellt werden:
+
+```bash
+mkdir -p /root/backups
+```
+
+### Backup wiederherstellen
+
+> **Achtung:** Beim Wiederherstellen werden alle aktuellen Daten überschrieben. Vorher unbedingt ein aktuelles Backup erstellen.
+
+```bash
+# 1. Aktuelles Backup erstellen (Sicherheitskopie)
+docker compose -f docker-compose.prod.yml exec db \
+  pg_dump -U grillomillo grillomillo > backup_vor_restore.sql
+
+# 2. Datenbank leeren und Backup einspielen
+docker compose -f docker-compose.prod.yml exec -T db \
+  psql -U grillomillo -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;" grillomillo
+
+cat backup_20261215_143022.sql | docker compose -f docker-compose.prod.yml exec -T db \
+  psql -U grillomillo grillomillo
+
+# 3. Backend neu starten (damit Migrationen ggf. nachlaufen)
+docker compose -f docker-compose.prod.yml restart backend
+```
+
+### Backup auf einen anderen Rechner kopieren
+
+```bash
+# Vom VPS herunterladen
+scp root@<VPS-IP>:/root/backups/grillomillo_20261215.sql ./
+
+# Auf den VPS hochladen
+scp grillomillo_20261215.sql root@<VPS-IP>:/root/grillomillo/
+```
