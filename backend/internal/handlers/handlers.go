@@ -16,6 +16,7 @@ import (
 	"github.com/biff999/grillomillo/backend/internal/gallery"
 	"github.com/biff999/grillomillo/backend/internal/middleware"
 	"github.com/biff999/grillomillo/backend/internal/models"
+	"github.com/biff999/grillomillo/backend/internal/push"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -26,10 +27,11 @@ type Handler struct {
 	baseURL      string
 	dataDir      string
 	backup       *backup.Service
+	push         *push.Sender
 }
 
-func New(database *sql.DB, tokenService *auth.TokenService, emailSender *email.Sender, backupService *backup.Service, baseURL, dataDir string) *Handler {
-	return &Handler{db: database, tokenService: tokenService, emailSender: emailSender, backup: backupService, baseURL: baseURL, dataDir: dataDir}
+func New(database *sql.DB, tokenService *auth.TokenService, emailSender *email.Sender, pushSender *push.Sender, backupService *backup.Service, baseURL, dataDir string) *Handler {
+	return &Handler{db: database, tokenService: tokenService, emailSender: emailSender, push: pushSender, backup: backupService, baseURL: baseURL, dataDir: dataDir}
 }
 
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
@@ -123,15 +125,23 @@ func (h *Handler) UpdateNotificationPreferences(w http.ResponseWriter, r *http.R
 	claims := r.Context().Value(middleware.UserClaimsKey).(*auth.Claims)
 
 	var req struct {
-		EventReminders    bool `json:"event_reminders"`
-		BirthdayReminders bool `json:"birthday_reminders"`
+		EventReminders    bool  `json:"event_reminders"`
+		BirthdayReminders bool  `json:"birthday_reminders"`
+		EmailEnabled      *bool `json:"email_enabled"` // optional: older cached app versions don't send it
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid request"}`, http.StatusBadRequest)
 		return
 	}
 
-	prefs, err := db.UpsertNotificationPreferences(h.db, claims.UserID, req.EventReminders, req.BirthdayReminders)
+	emailEnabled := true
+	if req.EmailEnabled != nil {
+		emailEnabled = *req.EmailEnabled
+	} else if current, err := db.GetNotificationPreferences(h.db, claims.UserID); err == nil {
+		emailEnabled = current.EmailEnabled
+	}
+
+	prefs, err := db.UpsertNotificationPreferences(h.db, claims.UserID, req.EventReminders, req.BirthdayReminders, emailEnabled)
 	if err != nil {
 		http.Error(w, `{"error":"could not update preferences"}`, http.StatusInternalServerError)
 		return

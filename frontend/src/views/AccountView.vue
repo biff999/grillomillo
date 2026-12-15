@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
+import { disablePush, enablePush, fetchPushConfig, getSubscription, pushSupport } from '@/push'
 
 const auth = useAuthStore()
 
@@ -11,10 +12,18 @@ const saving = ref(false)
 const success = ref(false)
 const error = ref('')
 
-const prefs = ref({ event_reminders: true, birthday_reminders: true })
+const prefs = ref({ event_reminders: true, birthday_reminders: true, email_enabled: true })
 const prefsLoading = ref(true)
 const prefsSaving = ref(false)
 const prefsSuccess = ref(false)
+
+const support = pushSupport()
+const pushAvailable = ref(false) // server has VAPID keys
+const pushKey = ref('')
+const pushOn = ref(false)
+const pushBusy = ref(false)
+const pushError = ref('')
+const testResult = ref('')
 
 onMounted(async () => {
   if (auth.user) {
@@ -30,6 +39,15 @@ onMounted(async () => {
     // defaults are fine
   } finally {
     prefsLoading.value = false
+  }
+
+  try {
+    const config = await fetchPushConfig(auth.token)
+    pushAvailable.value = config.enabled
+    pushKey.value = config.public_key
+    pushOn.value = config.enabled && !!(await getSubscription())
+  } catch {
+    pushAvailable.value = false
   }
 })
 
@@ -66,6 +84,43 @@ async function savePrefs() {
     // silent
   } finally {
     prefsSaving.value = false
+  }
+}
+
+// Called straight from the switch: enablePush must start inside the tap so iOS shows the prompt.
+function togglePush(on: boolean | null) {
+  pushError.value = ''
+  testResult.value = ''
+  pushBusy.value = true
+  const action = on ? enablePush(auth.token, pushKey.value) : disablePush(auth.token)
+  action
+    .then(() => {
+      pushOn.value = !!on
+    })
+    .catch((e: unknown) => {
+      pushOn.value = !on
+      pushError.value =
+        e instanceof Error && e.message === 'permission-denied'
+          ? 'Benachrichtigungen sind für Grillomillo blockiert. Bitte in den Einstellungen des Browsers bzw. Geräts erlauben.'
+          : 'Push konnte nicht geändert werden.'
+    })
+    .finally(() => {
+      pushBusy.value = false
+    })
+}
+
+async function sendTest() {
+  testResult.value = ''
+  try {
+    const { data } = await api.post('/push/test', null, {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    })
+    testResult.value =
+      data.delivered > 0
+        ? 'Test gesendet – sollte gleich ankommen.'
+        : 'Kein Gerät erreicht. Push bitte aus- und wieder einschalten.'
+  } catch {
+    testResult.value = 'Test konnte nicht gesendet werden.'
   }
 }
 </script>
@@ -112,9 +167,10 @@ async function savePrefs() {
     </v-card>
 
     <v-card class="pa-4">
-      <v-card-title class="px-0 pt-0">E-Mail Benachrichtigungen</v-card-title>
+      <v-card-title class="px-0 pt-0">Benachrichtigungen</v-card-title>
       <div v-if="prefsLoading" class="text-medium-emphasis">Laden...</div>
       <template v-else>
+        <div class="text-subtitle-2 text-medium-emphasis mb-1">Worüber</div>
         <v-switch
           v-model="prefs.event_reminders"
           label="Events (1 Woche vorher)"
@@ -132,6 +188,66 @@ async function savePrefs() {
           density="compact"
           @update:model-value="savePrefs"
         />
+
+        <v-divider class="my-4" />
+
+        <div class="text-subtitle-2 text-medium-emphasis mb-1">Wie</div>
+        <v-switch
+          v-model="prefs.email_enabled"
+          label="Per E-Mail"
+          color="primary"
+          hide-details
+          density="compact"
+          class="mb-2"
+          @update:model-value="savePrefs"
+        />
+
+        <template v-if="pushAvailable">
+          <v-switch
+            v-if="support === 'supported'"
+            :model-value="pushOn"
+            label="Push auf diesem Gerät"
+            color="primary"
+            hide-details
+            density="compact"
+            :loading="pushBusy"
+            :disabled="pushBusy"
+            @update:model-value="togglePush"
+          />
+          <v-alert
+            v-else-if="support === 'ios-install'"
+            type="info"
+            variant="tonal"
+            density="compact"
+            class="mt-2"
+          >
+            Push gibt es auf iPhone und iPad nur in der installierten App: In Safari auf
+            „Teilen“ und dann „Zum Home-Bildschirm“ tippen. Danach Grillomillo über das neue
+            Symbol öffnen und Push hier einschalten.
+          </v-alert>
+          <div v-else class="text-body-2 text-medium-emphasis mt-2">
+            Dieser Browser unterstützt keine Push-Benachrichtigungen.
+          </div>
+
+          <div v-if="pushOn" class="d-flex align-center flex-wrap ga-2 mt-3">
+            <v-btn size="small" variant="tonal" prepend-icon="mdi-bell-ring-outline" @click="sendTest">
+              Test senden
+            </v-btn>
+            <span v-if="testResult" class="text-body-2 text-medium-emphasis">{{ testResult }}</span>
+          </div>
+
+          <v-alert v-if="pushError" type="warning" density="compact" class="mt-3">
+            {{ pushError }}
+          </v-alert>
+        </template>
+
+        <div
+          v-if="!prefs.email_enabled && !pushOn"
+          class="text-body-2 text-medium-emphasis mt-3"
+        >
+          Ohne E-Mail kommen Erinnerungen nur auf Geräten an, auf denen Push eingeschaltet ist.
+        </div>
+
         <v-alert v-if="prefsSuccess" type="success" density="compact" class="mt-3">
           Einstellungen gespeichert.
         </v-alert>

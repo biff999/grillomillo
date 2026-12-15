@@ -57,6 +57,8 @@ Die `.env`-Datei öffnen und **alle** Werte setzen:
 | `SMTP_FROM` | Absender-Adresse für E-Mails |
 | `VITE_API_URL` | Öffentliche API-URL, z.B. `https://grillomillo.de/api` |
 | `BACKUP_ENCRYPTION_KEY` | Verschlüsselt den Backblaze-Schlüssel in der Datenbank (z.B. `openssl rand -hex 32`). Bei Änderung muss der Application Key in der App neu eingegeben werden. |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Schlüsselpaar für Push-Benachrichtigungen, einmalig erzeugen mit `cd backend && go run ./cmd/vapidkeys`. Nicht mehr ändern: neue Schlüssel machen alle Push-Abos ungültig. Leer lassen = Push aus. |
+| `VAPID_SUBJECT` | Kontakt-Adresse für die Push-Dienste, z.B. `admin@grillomillo.de` (Standard: `ADMIN_EMAIL`) |
 
 ### 4. Domain konfigurieren
 

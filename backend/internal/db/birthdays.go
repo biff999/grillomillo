@@ -62,9 +62,10 @@ type BirthdayEvent struct {
 }
 
 type NotificationRecipient struct {
-	ID    int
-	Email string
-	Name  string
+	ID           int
+	Email        string
+	Name         string
+	EmailEnabled bool
 }
 
 // GetTodayBirthdayEventsToNotify returns birthday events happening today that haven't been notified yet.
@@ -93,11 +94,11 @@ func GetTodayBirthdayEventsToNotify(db *sql.DB) ([]BirthdayEvent, error) {
 	return results, rows.Err()
 }
 
-// GetBirthdayNotificationRecipients returns users who opted in to birthday email notifications
+// GetBirthdayNotificationRecipients returns users who opted in to birthday notifications
 // (everyone by default), excluding the birthday person themselves.
 func GetBirthdayNotificationRecipients(db *sql.DB, excludeUserID int) ([]NotificationRecipient, error) {
 	rows, err := db.Query(`
-		SELECT u.id, u.email, u.name
+		SELECT u.id, u.email, u.name, COALESCE(np.email_enabled, TRUE)
 		FROM users u
 		LEFT JOIN notification_preferences np ON np.user_id = u.id
 		WHERE u.id != $1
@@ -110,7 +111,7 @@ func GetBirthdayNotificationRecipients(db *sql.DB, excludeUserID int) ([]Notific
 	var recipients []NotificationRecipient
 	for rows.Next() {
 		var r NotificationRecipient
-		if err := rows.Scan(&r.ID, &r.Email, &r.Name); err != nil {
+		if err := rows.Scan(&r.ID, &r.Email, &r.Name, &r.EmailEnabled); err != nil {
 			return nil, err
 		}
 		recipients = append(recipients, r)

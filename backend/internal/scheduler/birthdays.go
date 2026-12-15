@@ -2,22 +2,24 @@ package scheduler
 
 import (
 	"database/sql"
+	"fmt"
 	"log"
 	"time"
 
 	"github.com/biff999/grillomillo/backend/internal/db"
 	"github.com/biff999/grillomillo/backend/internal/email"
+	"github.com/biff999/grillomillo/backend/internal/push"
 )
 
-func StartBirthdaySync(database *sql.DB, sender *email.Sender) {
+func StartBirthdaySync(database *sql.DB, sender *email.Sender, pushSender *push.Sender) {
 	go func() {
 		syncBirthdays(database)
-		sendBirthdayNotifications(database, sender)
+		sendBirthdayNotifications(database, sender, pushSender)
 		ticker := time.NewTicker(1 * time.Hour)
 		defer ticker.Stop()
 		for range ticker.C {
 			syncBirthdays(database)
-			sendBirthdayNotifications(database, sender)
+			sendBirthdayNotifications(database, sender, pushSender)
 		}
 	}()
 	log.Println("birthday event sync started (hourly)")
@@ -63,7 +65,7 @@ func syncBirthdays(database *sql.DB) {
 	}
 }
 
-func sendBirthdayNotifications(database *sql.DB, sender *email.Sender) {
+func sendBirthdayNotifications(database *sql.DB, sender *email.Sender, pushSender *push.Sender) {
 	events, err := db.GetTodayBirthdayEventsToNotify(database)
 	if err != nil {
 		log.Printf("ERROR fetching today's birthday events: %v", err)
@@ -78,11 +80,20 @@ func sendBirthdayNotifications(database *sql.DB, sender *email.Sender) {
 		}
 
 		for _, r := range recipients {
-			if err := sender.SendBirthdayNotification(r.Email, r.Name, evt.UserName); err != nil {
-				log.Printf("ERROR sending birthday notification to %s: %v", r.Email, err)
-			} else {
-				log.Printf("birthday notification sent to %s for %s's birthday", r.Email, evt.UserName)
+			if r.EmailEnabled {
+				if err := sender.SendBirthdayNotification(r.Email, r.Name, evt.UserName); err != nil {
+					log.Printf("ERROR sending birthday notification to %s: %v", r.Email, err)
+				} else {
+					log.Printf("birthday notification sent to %s for %s's birthday", r.Email, evt.UserName)
+				}
 			}
+
+			sendPush(pushSender, r.ID, push.Notification{
+				Title: "🎂 " + evt.UserName + " hat heute Geburtstag!",
+				Body:  "Vergiss nicht zu gratulieren.",
+				URL:   "/calendar",
+				Tag:   fmt.Sprintf("birthday-%d", evt.EventID),
+			})
 		}
 
 		if err := db.MarkBirthdayNotified(database, evt.EventID); err != nil {

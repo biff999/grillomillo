@@ -11,6 +11,7 @@ import (
 	"github.com/biff999/grillomillo/backend/internal/email"
 	"github.com/biff999/grillomillo/backend/internal/handlers"
 	"github.com/biff999/grillomillo/backend/internal/middleware"
+	"github.com/biff999/grillomillo/backend/internal/push"
 	"github.com/biff999/grillomillo/backend/internal/scheduler"
 )
 
@@ -53,8 +54,17 @@ func main() {
 		dataDir = "data"
 	}
 
-	scheduler.StartEventReminders(database, emailSender)
-	scheduler.StartBirthdaySync(database, emailSender)
+	vapidSubject := os.Getenv("VAPID_SUBJECT")
+	if vapidSubject == "" {
+		vapidSubject = os.Getenv("ADMIN_EMAIL")
+	}
+	pushSender := push.NewSender(database, os.Getenv("VAPID_PUBLIC_KEY"), os.Getenv("VAPID_PRIVATE_KEY"), vapidSubject)
+	if !pushSender.Enabled() {
+		log.Println("WARNING: VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY not set, push notifications are disabled")
+	}
+
+	scheduler.StartEventReminders(database, emailSender, pushSender)
+	scheduler.StartBirthdaySync(database, emailSender, pushSender)
 
 	backupService, err := backup.NewService(database, emailSender, os.Getenv("DATABASE_URL"), dataDir, os.Getenv("BACKUP_ENCRYPTION_KEY"))
 	if err != nil {
@@ -67,7 +77,7 @@ func main() {
 
 	mux := http.NewServeMux()
 
-	h := handlers.New(database, tokenService, emailSender, backupService, baseURL, dataDir)
+	h := handlers.New(database, tokenService, emailSender, pushSender, backupService, baseURL, dataDir)
 
 	// Serve cached thumbnails
 	mux.Handle("GET /api/thumbnails/", http.StripPrefix("/api/thumbnails/", http.FileServer(http.Dir(dataDir+"/thumbnails"))))
@@ -107,6 +117,10 @@ func main() {
 	mux.Handle("PUT /api/rules", protected(http.HandlerFunc(h.UpdateRules)))
 	mux.Handle("GET /api/notifications/preferences", protected(http.HandlerFunc(h.GetNotificationPreferences)))
 	mux.Handle("PUT /api/notifications/preferences", protected(http.HandlerFunc(h.UpdateNotificationPreferences)))
+	mux.Handle("GET /api/push/config", protected(http.HandlerFunc(h.GetPushConfig)))
+	mux.Handle("POST /api/push/subscriptions", protected(http.HandlerFunc(h.SubscribePush)))
+	mux.Handle("DELETE /api/push/subscriptions", protected(http.HandlerFunc(h.UnsubscribePush)))
+	mux.Handle("POST /api/push/test", protected(http.HandlerFunc(h.SendTestPush)))
 	mux.Handle("GET /api/admin/backup", protected(http.HandlerFunc(h.GetBackupOverview)))
 	mux.Handle("PUT /api/admin/backup/settings", protected(http.HandlerFunc(h.UpdateBackupSettings)))
 	mux.Handle("POST /api/admin/backup/test", protected(http.HandlerFunc(h.TestBackupConnection)))

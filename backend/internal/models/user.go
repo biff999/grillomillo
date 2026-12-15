@@ -24,4 +24,5 @@ type NotificationPreferences struct {
 	UserID            int  `json:"user_id"`
 	EventReminders    bool `json:"event_reminders"`
 	BirthdayReminders bool `json:"birthday_reminders"`
+	EmailEnabled      bool `json:"email_enabled"`
 }

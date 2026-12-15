@@ -32,6 +32,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
         navigateFallback: '/index.html',
+        // Push and notification-click handlers (public/push-handler.js)
+        importScripts: ['push-handler.js'],
         runtimeCaching: [
           {
             urlPattern: /\/api\//,
