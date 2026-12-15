@@ -13,6 +13,8 @@ type PendingReminder struct {
 	UserID     int
 	UserEmail  string
 	UserName   string
+	// EmailEnabled is false when the member only wants push notifications.
+	EmailEnabled bool
 }
 
 // GetPendingReminders finds accepted event responses where:
@@ -24,7 +26,8 @@ func GetPendingReminders(db *sql.DB) ([]PendingReminder, error) {
 	to := now.Add(7 * 24 * time.Hour)
 
 	rows, err := db.Query(`
-		SELECT e.id, e.title, e.date, e.location, u.id, u.email, u.name
+		SELECT e.id, e.title, e.date, e.location, u.id, u.email, u.name,
+		       COALESCE(np.email_enabled, TRUE)
 		FROM event_responses er
 		JOIN events e ON e.id = er.event_id
 		JOIN users u ON u.id = er.user_id
@@ -44,7 +47,7 @@ func GetPendingReminders(db *sql.DB) ([]PendingReminder, error) {
 	var reminders []PendingReminder
 	for rows.Next() {
 		var r PendingReminder
-		if err := rows.Scan(&r.EventID, &r.EventTitle, &r.EventDate, &r.Location, &r.UserID, &r.UserEmail, &r.UserName); err != nil {
+		if err := rows.Scan(&r.EventID, &r.EventTitle, &r.EventDate, &r.Location, &r.UserID, &r.UserEmail, &r.UserName, &r.EmailEnabled); err != nil {
 			return nil, err
 		}
 		reminders = append(reminders, r)

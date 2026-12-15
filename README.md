@@ -36,8 +36,10 @@ Members-only webapp for our friend group.
 - Bearbeitbar durch Schreiberlinge und Admins
 
 ### Benachrichtigungen
-- E-Mail-Erinnerungen für Events (1 Woche vorher)
-- E-Mail-Benachrichtigung bei Geburtstagen
+- Erinnerungen für Events (1 Woche vorher)
+- Benachrichtigung bei Geburtstagen
+- Per E-Mail und/oder als Push-Benachrichtigung (Web Push, pro Gerät)
+- Push auf iPhone/iPad nur in der installierten App (ab iOS 16.4, „Zum Home-Bildschirm“)
 - Individuell ein-/ausschaltbar pro Mitglied
 
 ### Mitgliederverwaltung
@@ -99,6 +101,8 @@ npm run dev
 ```
 
 The frontend runs on `http://localhost:5173` and proxies API calls to `:8080`.
+
+> **Push notifications** need the service worker, which only exists in a production build. To try them locally, set the `VAPID_*` variables (`go run ./cmd/vapidkeys`), then run `npm run build && npm run preview` instead of `npm run dev`. Chrome doesn't support push in incognito windows.
 
 ### 4. Log in
 

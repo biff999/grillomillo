@@ -9,13 +9,14 @@ import (
 func GetNotificationPreferences(db *sql.DB, userID int) (*models.NotificationPreferences, error) {
 	p := &models.NotificationPreferences{UserID: userID}
 	err := db.QueryRow(
-		"SELECT event_reminders, birthday_reminders FROM notification_preferences WHERE user_id = $1",
+		"SELECT event_reminders, birthday_reminders, email_enabled FROM notification_preferences WHERE user_id = $1",
 		userID,
-	).Scan(&p.EventReminders, &p.BirthdayReminders)
+	).Scan(&p.EventReminders, &p.BirthdayReminders, &p.EmailEnabled)
 	if err == sql.ErrNoRows {
 		// Return defaults
 		p.EventReminders = true
 		p.BirthdayReminders = true
+		p.EmailEnabled = true
 		return p, nil
 	}
 	if err != nil {
@@ -24,15 +25,15 @@ func GetNotificationPreferences(db *sql.DB, userID int) (*models.NotificationPre
 	return p, nil
 }
 
-func UpsertNotificationPreferences(db *sql.DB, userID int, eventReminders, birthdayReminders bool) (*models.NotificationPreferences, error) {
+func UpsertNotificationPreferences(db *sql.DB, userID int, eventReminders, birthdayReminders, emailEnabled bool) (*models.NotificationPreferences, error) {
 	p := &models.NotificationPreferences{}
 	err := db.QueryRow(
-		`INSERT INTO notification_preferences (user_id, event_reminders, birthday_reminders)
-		 VALUES ($1, $2, $3)
-		 ON CONFLICT (user_id) DO UPDATE SET event_reminders = $2, birthday_reminders = $3
-		 RETURNING user_id, event_reminders, birthday_reminders`,
-		userID, eventReminders, birthdayReminders,
-	).Scan(&p.UserID, &p.EventReminders, &p.BirthdayReminders)
+		`INSERT INTO notification_preferences (user_id, event_reminders, birthday_reminders, email_enabled)
+		 VALUES ($1, $2, $3, $4)
+		 ON CONFLICT (user_id) DO UPDATE SET event_reminders = $2, birthday_reminders = $3, email_enabled = $4
+		 RETURNING user_id, event_reminders, birthday_reminders, email_enabled`,
+		userID, eventReminders, birthdayReminders, emailEnabled,
+	).Scan(&p.UserID, &p.EventReminders, &p.BirthdayReminders, &p.EmailEnabled)
 	if err != nil {
 		return nil, err
 	}

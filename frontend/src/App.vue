@@ -4,6 +4,7 @@ import { useDisplay, useTheme } from 'vuetify'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AppLogo from '@/components/AppLogo.vue'
+import { disablePush, syncPushSubscription } from '@/push'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -61,9 +62,10 @@ const themeLabel = computed(() => {
 
 systemDarkQuery.addEventListener('change', onSystemThemeChange)
 
-onMounted(() => {
+onMounted(async () => {
   applyTheme()
-  auth.fetchMe()
+  await auth.fetchMe()
+  if (auth.isAuthenticated) syncPushSubscription(auth.token).catch(() => {})
 })
 
 onBeforeUnmount(() => {
@@ -91,7 +93,9 @@ function onNavClick() {
   }
 }
 
-function handleLogout() {
+async function handleLogout() {
+  // Stop this device from receiving the member's notifications (shared devices).
+  await disablePush(auth.token).catch(() => {})
   auth.logout()
   router.push('/login')
 }
