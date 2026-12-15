@@ -4,11 +4,17 @@ import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 
+function getInitialTheme(): string {
+  const stored = localStorage.getItem('theme')
+  if (stored === 'light' || stored === 'dark') return stored
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
 export default createVuetify({
   components,
   directives,
   theme: {
-    defaultTheme: 'dark',
+    defaultTheme: getInitialTheme(),
     themes: {
       dark: {
         dark: true,
@@ -24,6 +30,24 @@ export default createVuetify({
           success: '#2ecc71',
           'on-background': '#f0f0f5',
           'on-surface': '#f0f0f5',
+          'on-primary': '#ffffff',
+          'on-secondary': '#ffffff',
+        },
+      },
+      light: {
+        dark: false,
+        colors: {
+          background: '#f5f5fa',
+          surface: '#ffffff',
+          'surface-variant': '#eeeef4',
+          primary: '#c8102e',
+          'primary-darken-1': '#a30d25',
+          secondary: '#1b1464',
+          'secondary-darken-1': '#120d45',
+          error: '#d32f2f',
+          success: '#2e7d32',
+          'on-background': '#1a1a2e',
+          'on-surface': '#1a1a2e',
           'on-primary': '#ffffff',
           'on-secondary': '#ffffff',
         },

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useDisplay } from 'vuetify'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { useDisplay, useTheme } from 'vuetify'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AppLogo from '@/components/AppLogo.vue'
@@ -8,10 +8,66 @@ import AppLogo from '@/components/AppLogo.vue'
 const auth = useAuthStore()
 const router = useRouter()
 const { mdAndUp } = useDisplay()
+const theme = useTheme()
 const drawer = ref(true)
 
+type ThemeChoice = 'light' | 'dark' | 'system'
+const themeChoice = ref<ThemeChoice>((localStorage.getItem('theme') as ThemeChoice) || 'system')
+
+const systemDarkQuery = window.matchMedia('(prefers-color-scheme: dark)')
+
+function resolveTheme(choice: ThemeChoice): string {
+  if (choice === 'system') {
+    return systemDarkQuery.matches ? 'dark' : 'light'
+  }
+  return choice
+}
+
+function applyTheme() {
+  theme.global.name.value = resolveTheme(themeChoice.value)
+}
+
+function onSystemThemeChange() {
+  if (themeChoice.value === 'system') applyTheme()
+}
+
+function cycleTheme() {
+  const order: ThemeChoice[] = ['system', 'light', 'dark']
+  const idx = order.indexOf(themeChoice.value)
+  themeChoice.value = order[(idx + 1) % order.length]!
+  if (themeChoice.value === 'system') {
+    localStorage.removeItem('theme')
+  } else {
+    localStorage.setItem('theme', themeChoice.value)
+  }
+  applyTheme()
+}
+
+const themeIcon = computed(() => {
+  switch (themeChoice.value) {
+    case 'light': return 'mdi-white-balance-sunny'
+    case 'dark': return 'mdi-moon-waning-crescent'
+    default: return 'mdi-theme-light-dark'
+  }
+})
+
+const themeLabel = computed(() => {
+  switch (themeChoice.value) {
+    case 'light': return 'Hell'
+    case 'dark': return 'Dunkel'
+    default: return 'System'
+  }
+})
+
+systemDarkQuery.addEventListener('change', onSystemThemeChange)
+
 onMounted(() => {
+  applyTheme()
   auth.fetchMe()
+})
+
+onBeforeUnmount(() => {
+  systemDarkQuery.removeEventListener('change', onSystemThemeChange)
 })
 
 const navItems = computed(() => {
@@ -72,7 +128,15 @@ function handleLogout() {
         </v-list>
 
         <template #append>
-          <div class="pa-4">
+          <div class="pa-4 d-flex flex-column ga-2">
+            <v-btn
+              block
+              variant="text"
+              :prepend-icon="themeIcon"
+              @click="cycleTheme"
+            >
+              {{ themeLabel }}
+            </v-btn>
             <v-btn
               block
               variant="outlined"

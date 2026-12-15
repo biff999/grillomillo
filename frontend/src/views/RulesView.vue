@@ -389,7 +389,7 @@ onBeforeUnmount(() => {
 }
 
 .tiptap-content .tiptap blockquote {
-  border-left: 3px solid rgba(255, 255, 255, 0.2);
+  border-left: 3px solid rgba(var(--v-theme-on-surface), 0.2);
   padding-left: 1rem;
   margin-left: 0;
   margin-bottom: 0.75rem;
@@ -398,7 +398,7 @@ onBeforeUnmount(() => {
 
 .tiptap-content .tiptap hr {
   border: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.1);
   margin: 1rem 0;
 }
 
