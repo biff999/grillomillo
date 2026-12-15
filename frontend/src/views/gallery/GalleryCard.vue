@@ -69,7 +69,13 @@ async function deleteGallery() {
 
 <template>
   <v-card>
-    <a :href="gallery.external_url" target="_blank" rel="noopener" class="text-decoration-none text-inherit">
+    <v-card
+      :href="gallery.external_url"
+      target="_blank"
+      rel="noopener"
+      variant="flat"
+      rounded="0"
+    >
       <v-img
         v-if="gallery.thumbnail_url"
         :src="gallery.thumbnail_url"
@@ -87,7 +93,7 @@ async function deleteGallery() {
           {{ tag }}
         </v-chip>
       </v-card-text>
-    </a>
+    </v-card>
 
     <!-- Inline tag editing -->
     <v-card-text v-if="auth.isAdmin && editingTags" @click.stop>

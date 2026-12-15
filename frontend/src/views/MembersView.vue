@@ -104,7 +104,7 @@ onMounted(fetchMembers)
           hide-details
           density="comfortable"
           class="shrink-0"
-          style="max-width: 180px"
+          class="max-w-45"
         />
         <v-btn type="submit" color="primary" :loading="inviting" class="align-self-center">
           Einladung senden
@@ -131,7 +131,7 @@ onMounted(fetchMembers)
             hide-details
             density="compact"
             variant="outlined"
-            style="max-width: 160px"
+            class="max-w-40"
             @update:model-value="changeRole(member, $event)"
           />
           <v-chip v-else size="small" :color="roleColor(member.role)">
@@ -166,7 +166,7 @@ onMounted(fetchMembers)
               hide-details
               density="compact"
               variant="outlined"
-              style="max-width: 160px"
+              class="max-w-40"
               @update:model-value="changeRole(member, $event)"
             />
             <v-chip v-else size="small" :color="roleColor(member.role)">

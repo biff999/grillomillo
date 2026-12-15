@@ -245,7 +245,7 @@ onMounted(loadTasting)
             min="0"
             hide-details
             density="compact"
-            style="max-width: 140px"
+            class="max-w-35"
           />
           <v-btn type="submit" icon="mdi-plus" color="primary" size="small" :loading="addingItem" :disabled="!newItemName.trim()" />
         </v-form>
@@ -254,7 +254,7 @@ onMounted(loadTasting)
       <!-- Items table -->
       <v-card v-if="tasting.items && tasting.items.length > 0" class="mb-4">
         <div class="text-subtitle-1 font-weight-medium pa-4 pb-0">Artikel &amp; Bewertungen</div>
-        <div style="overflow-x: auto">
+        <div class="overflow-x-auto">
           <v-table density="compact">
             <thead>
               <tr>
@@ -279,7 +279,7 @@ onMounted(loadTasting)
                 <td class="d-none d-sm-table-cell text-medium-emphasis">
                   {{ item.price ? `${item.price.toFixed(2)} €` : '–' }}
                 </td>
-                <td class="text-center font-weight-bold" style="color: rgb(var(--v-theme-primary))">
+                <td class="text-center font-weight-bold text-primary">
                   {{ item.avg_score.toFixed(1) }}
                 </td>
                 <td v-for="p in tasting.participants" :key="p.user_id" class="text-center">
@@ -290,7 +290,7 @@ onMounted(loadTasting)
                     density="compact"
                     variant="plain"
                     hide-details
-                    style="max-width: 70px; display: inline-flex"
+                    class="max-w-17.5 inline-flex"
                     @update:model-value="myVotes[item.id] = $event"
                   />
                   <span v-else>{{ getVoteForUser(item, p.user_id) }}</span>

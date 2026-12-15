@@ -334,7 +334,7 @@ onMounted(loadTasting)
         <v-expand-transition>
           <div v-show="showItemStats">
             <v-divider />
-            <div class="overflow-x-auto">
+            <v-sheet class="overflow-x-auto">
               <v-table density="compact">
                 <thead>
                   <tr>
@@ -355,16 +355,10 @@ onMounted(loadTasting)
                   </tr>
                 </tbody>
               </v-table>
-            </div>
+            </v-sheet>
           </div>
         </v-expand-transition>
       </v-card>
     </template>
   </div>
 </template>
-
-<style scoped>
-.cursor-pointer {
-  cursor: pointer;
-}
-</style>

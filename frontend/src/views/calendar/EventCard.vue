@@ -185,10 +185,10 @@ async function downloadIcal() {
             </div>
           </div>
 
-          <p v-if="event.description" class="mb-3 whitespace-pre-line">{{ event.description }}</p>
-          <p v-if="event.location" class="text-body-2 text-medium-emphasis mb-3">
+          <div v-if="event.description" class="text-body-1 mb-3 whitespace-pre-line">{{ event.description }}</div>
+          <div v-if="event.location" class="text-body-2 text-medium-emphasis mb-3">
             <v-icon size="small" class="mr-1">mdi-map-marker</v-icon>{{ event.location }}
-          </p>
+          </div>
 
           <template v-if="!past">
             <!-- RSVP buttons -->
