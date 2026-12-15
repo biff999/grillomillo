@@ -40,6 +40,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/voting/:id',
+      name: 'tasting-detail',
+      component: () => import('@/views/TastingDetailView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/rules',
       name: 'rules',
       component: () => import('@/views/RulesView.vue'),
