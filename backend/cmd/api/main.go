@@ -10,6 +10,7 @@ import (
 	"github.com/biff999/grillomillo/backend/internal/email"
 	"github.com/biff999/grillomillo/backend/internal/handlers"
 	"github.com/biff999/grillomillo/backend/internal/middleware"
+	"github.com/biff999/grillomillo/backend/internal/scheduler"
 )
 
 func main() {
@@ -51,6 +52,8 @@ func main() {
 		dataDir = "data"
 	}
 
+	scheduler.StartEventReminders(database, emailSender)
+
 	mux := http.NewServeMux()
 
 	h := handlers.New(database, tokenService, emailSender, baseURL, dataDir)
@@ -88,6 +91,7 @@ func main() {
 	mux.Handle("PUT /api/events/{id}", protected(http.HandlerFunc(h.UpdateEvent)))
 	mux.Handle("DELETE /api/events/{id}", protected(http.HandlerFunc(h.DeleteEvent)))
 	mux.Handle("PUT /api/events/{id}/respond", protected(http.HandlerFunc(h.RespondToEvent)))
+	mux.Handle("GET /api/events/{id}/ical", protected(http.HandlerFunc(h.ExportIcal)))
 	mux.Handle("GET /api/rules", protected(http.HandlerFunc(h.GetRules)))
 	mux.Handle("PUT /api/rules", protected(http.HandlerFunc(h.UpdateRules)))
 

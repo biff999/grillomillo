@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useAuthStore } from '@/stores/auth'
+import { api } from '@/api'
 import type { EventDetail } from './types'
 
 const props = defineProps<{
@@ -66,6 +67,20 @@ function statusIcon(r: { status: string }) {
 
 function statusColor(r: { status: string }) {
   return r.status === 'accepted' ? 'success' : r.status === 'maybe' ? 'warning' : 'error'
+}
+
+async function downloadIcal() {
+  const { data } = await api.get(`/events/${props.event.id}/ical`, {
+    headers: { Authorization: `Bearer ${auth.token}` },
+    responseType: 'blob',
+  })
+  const blob = new Blob([data], { type: 'text/calendar' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `event-${props.event.id}.ics`
+  a.click()
+  URL.revokeObjectURL(url)
 }
 </script>
 
@@ -149,16 +164,33 @@ function statusColor(r: { status: string }) {
       <div v-show="expanded">
         <v-divider />
         <v-card-text>
+          <div v-if="!past" class="text-caption text-medium-emphasis mb-3">
+            Erstellt von {{ event.creator_name }}
+          </div>
+
+          <!-- Response list -->
+          <div v-if="event.responses && event.responses.length" class="mb-3">
+            <div class="text-caption text-medium-emphasis text-uppercase mb-1">Antworten</div>
+            <div class="d-flex flex-wrap ga-1">
+              <v-chip
+                v-for="r in event.responses"
+                :key="r.user_id"
+                size="small"
+                :color="statusColor(r)"
+                variant="tonal"
+              >
+                <v-icon start size="x-small">{{ statusIcon(r) }}</v-icon>
+                {{ r.user_name }}
+              </v-chip>
+            </div>
+          </div>
+
           <p v-if="event.description" class="mb-3 whitespace-pre-line">{{ event.description }}</p>
           <p v-if="event.location" class="text-body-2 text-medium-emphasis mb-3">
             <v-icon size="small" class="mr-1">mdi-map-marker</v-icon>{{ event.location }}
           </p>
 
           <template v-if="!past">
-            <div class="text-caption text-medium-emphasis mb-3">
-              Erstellt von {{ event.creator_name }}
-            </div>
-
             <!-- RSVP buttons -->
             <div class="d-flex ga-2 mb-4">
               <v-btn
@@ -191,31 +223,19 @@ function statusColor(r: { status: string }) {
             </div>
           </template>
 
-          <!-- Response list -->
-          <div v-if="event.responses && event.responses.length" :class="past ? '' : 'mb-3'">
-            <div class="text-caption text-medium-emphasis text-uppercase mb-1">Antworten</div>
-            <div class="d-flex flex-wrap ga-1">
-              <v-chip
-                v-for="r in event.responses"
-                :key="r.user_id"
-                size="small"
-                :color="statusColor(r)"
-                variant="tonal"
-              >
-                <v-icon start size="x-small">{{ statusIcon(r) }}</v-icon>
-                {{ r.user_name }}
-              </v-chip>
-            </div>
-          </div>
-
-          <!-- Edit/Delete -->
-          <div v-if="!past && canEdit()" class="d-flex ga-2">
-            <v-btn size="small" variant="text" prepend-icon="mdi-pencil" @click.stop="emit('edit')">
-              Bearbeiten
+          <!-- Actions -->
+          <div class="d-flex ga-2">
+            <v-btn size="small" variant="text" prepend-icon="mdi-calendar-export" @click.stop="downloadIcal">
+              Zum Kalender hinzufügen
             </v-btn>
-            <v-btn size="small" variant="text" color="error" prepend-icon="mdi-delete" @click.stop="emit('delete')">
-              Löschen
-            </v-btn>
+            <template v-if="!past && canEdit()">
+              <v-btn size="small" variant="text" prepend-icon="mdi-pencil" @click.stop="emit('edit')">
+                Bearbeiten
+              </v-btn>
+              <v-btn size="small" variant="text" color="error" prepend-icon="mdi-delete" @click.stop="emit('delete')">
+                Löschen
+              </v-btn>
+            </template>
           </div>
         </v-card-text>
       </div>

@@ -19,6 +19,7 @@
     "@tiptap/vue-3": "^3.35.2",
     "axios": "^1.22.0",
     "pinia": "^4.1.0",
+    "vite-plugin-pwa": "^2.0.0",
     "vue": "^3.5.47",
     "vue-router": "^5.6.1",
     "vuetify": "^4.4.0"

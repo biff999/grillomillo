@@ -61,6 +61,29 @@ Bis bald!`, setupURL)
 	return nil
 }
 
+func (s *Sender) SendEventReminder(toEmail, userName, eventTitle, eventDate, eventLocation string) error {
+	subject := fmt.Sprintf("Erinnerung: %s in einer Woche", eventTitle)
+
+	locationLine := ""
+	if eventLocation != "" {
+		locationLine = fmt.Sprintf("\nOrt: %s", eventLocation)
+	}
+
+	body := fmt.Sprintf(`Hey %s!
+
+Erinnerung: Das Event „%s" findet in einer Woche statt.
+
+Datum: %s%s
+
+Bis bald!`, userName, eventTitle, eventDate, locationLine)
+
+	msg := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s",
+		s.cfg.From, toEmail, subject, body)
+
+	addr := fmt.Sprintf("%s:%s", s.cfg.Host, s.cfg.Port)
+	return smtp.SendMail(addr, s.auth, s.cfg.From, []string{toEmail}, []byte(msg))
+}
+
 func (s *Sender) SendPasswordReset(toEmail, token, baseURL string) error {
 	resetURL := fmt.Sprintf("%s/reset-password/%s", baseURL, token)
 

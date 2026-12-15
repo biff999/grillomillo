@@ -80,6 +80,8 @@ func Migrate(db *sql.DB) error {
 
 		ALTER TABLE invites ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'member';
 
+		ALTER TABLE event_responses ADD COLUMN IF NOT EXISTS reminder_sent_at TIMESTAMPTZ;
+
 		CREATE TABLE IF NOT EXISTS password_resets (
 			id SERIAL PRIMARY KEY,
 			email TEXT NOT NULL,
