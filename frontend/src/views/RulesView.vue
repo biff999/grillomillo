@@ -21,7 +21,7 @@ const saved = ref(false)
 
 const canEdit = auth.isAdmin || auth.isScribbler
 
-const fontSizes = [
+const presetFontSizes = [
   { title: '8 pt', value: '8pt' },
   { title: '10 pt', value: '10pt' },
   { title: '11 pt', value: '11pt' },
@@ -33,6 +33,29 @@ const fontSizes = [
   { title: '36 pt', value: '36pt' },
 ]
 
+const activeFontSize = ref<string | null>(null)
+
+const presetPtValues = [8, 10, 11, 12, 14, 16, 18, 24, 36]
+
+function cssToNearestPt(raw: string): string {
+  let pt: number | null = null
+  const pxMatch = raw.match(/^([\d.]+)\s*px$/i)
+  if (pxMatch?.[1]) pt = parseFloat(pxMatch[1]) * 0.75
+  const ptMatch = raw.match(/^([\d.]+)\s*pt$/i)
+  if (ptMatch?.[1]) pt = parseFloat(ptMatch[1])
+  const remMatch = raw.match(/^([\d.]+)\s*r?em$/i)
+  if (remMatch?.[1]) pt = parseFloat(remMatch[1]) * 12
+  if (pt == null) return raw
+  const nearest = presetPtValues.reduce((a, b) => Math.abs(b - pt!) < Math.abs(a - pt!) ? b : a)
+  return `${nearest}pt`
+}
+
+function normalizeFontSizesInHtml(html: string): string {
+  return html.replace(/font-size:\s*([^;"]+)/gi, (_, size) => {
+    return `font-size: ${cssToNearestPt(size.trim())}`
+  })
+}
+
 const editor = useEditor({
   extensions: [
     StarterKit,
@@ -43,13 +66,18 @@ const editor = useEditor({
   ],
   editable: false,
   content: '',
+  editorProps: {
+    transformPastedHTML(html) {
+      return normalizeFontSizesInHtml(html)
+    },
+  },
+  onSelectionUpdate({ editor: e }) {
+    activeFontSize.value = e.getAttributes('textStyle').fontSize || null
+  },
+  onTransaction({ editor: e }) {
+    activeFontSize.value = e.getAttributes('textStyle').fontSize || null
+  },
 })
-
-function currentFontSize() {
-  if (!editor.value) return null
-  const attrs = editor.value.getAttributes('textStyle')
-  return attrs.fontSize || null
-}
 
 function setFontSize(size: string) {
   if (!editor.value) return
@@ -240,13 +268,12 @@ onBeforeUnmount(() => {
           />
           <v-divider vertical class="mx-1" />
           <v-select
-            :model-value="currentFontSize()"
-            :items="fontSizes"
+            :model-value="activeFontSize"
+            :items="presetFontSizes"
             placeholder="Größe"
             hide-details
             density="compact"
             variant="outlined"
-            clearable
             class="font-size-select"
             @update:model-value="setFontSize($event || '')"
           />
