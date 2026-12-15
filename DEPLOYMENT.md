@@ -136,8 +136,67 @@ Die App ist unter `https://grillomillo.de` erreichbar, sobald DNS propagiert ist
 
 ## Updates einspielen
 
+### Automatisch (via GitHub Webhook)
+
+Bei jedem Push auf `main` wird das Deployment automatisch ausgelöst. Dafür läuft ein Webhook-Listener auf dem VPS.
+
+#### Einrichtung
+
+1. `webhook` installieren:
+
 ```bash
-cd grillomillo
+apt install webhook
+```
+
+2. Shared Secret generieren und in `hooks.json` eintragen:
+
+```bash
+SECRET=$(openssl rand -hex 32)
+echo "Webhook-Secret: $SECRET"
+sed -i "s/CHANGE_ME/$SECRET/" /opt/grillomillo/hooks.json
+```
+
+3. Systemd-Service erstellen:
+
+```bash
+cat > /etc/systemd/system/webhook.service << 'EOF'
+[Unit]
+Description=Webhook Listener
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/webhook -hooks /opt/grillomillo/hooks.json -port 9000 -verbose
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable --now webhook
+```
+
+4. Caddy-Route in `/opt/caddy/Caddyfile` hinzufügen (innerhalb des `grillomillo.de`-Blocks):
+
+```
+    handle /hooks/* {
+        reverse_proxy localhost:9000
+    }
+```
+
+Danach `cd /opt/caddy && docker compose restart caddy`.
+
+5. GitHub-Webhook einrichten unter **Settings → Webhooks → Add webhook**:
+
+   - **Payload URL:** `https://grillomillo.de/hooks/deploy`
+   - **Content type:** `application/json`
+   - **Secret:** das generierte Secret von oben
+   - **Events:** nur `push`
+
+### Manuell
+
+```bash
+cd /opt/grillomillo
 git pull
 docker compose -f docker-compose.prod.yml up -d --build
 ```
