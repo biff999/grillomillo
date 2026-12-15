@@ -103,8 +103,7 @@ onMounted(fetchMembers)
           label="Rolle"
           hide-details
           density="comfortable"
-          class="shrink-0"
-          class="max-w-45"
+          class="shrink-0 max-w-45"
         />
         <v-btn type="submit" color="primary" :loading="inviting" class="align-self-center">
           Einladung senden

@@ -1,0 +1,10 @@
+#!/bin/sh
+
+echo "Running frontend build check..."
+cd frontend && npm run build > /dev/null 2>&1
+if [ $? -ne 0 ]; then
+  echo "Frontend build failed. Push aborted."
+  echo "Run 'cd frontend && npm run build' to see errors."
+  exit 1
+fi
+echo "Build check passed."
