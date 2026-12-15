@@ -60,6 +60,18 @@ func UpdateUserName(db *sql.DB, id int, name string) (*models.User, error) {
 	return u, nil
 }
 
+func UpdateUserRole(db *sql.DB, id int, role models.Role) (*models.User, error) {
+	u := &models.User{}
+	err := db.QueryRow(
+		"UPDATE users SET role = $1 WHERE id = $2 RETURNING id, email, name, role, created_at",
+		role, id,
+	).Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.CreatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return u, nil
+}
+
 func CreateUser(db *sql.DB, email, passwordHash, name string, role models.Role) (*models.User, error) {
 	u := &models.User{}
 	err := db.QueryRow(

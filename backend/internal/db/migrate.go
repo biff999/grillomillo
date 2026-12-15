@@ -70,6 +70,15 @@ func Migrate(db *sql.DB) error {
 			status TEXT NOT NULL,
 			PRIMARY KEY (event_id, user_id)
 		);
+		CREATE TABLE IF NOT EXISTS rules (
+			id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+			content TEXT NOT NULL DEFAULT '',
+			updated_by INTEGER REFERENCES users(id),
+			updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		);
+		INSERT INTO rules (id, content) VALUES (1, '') ON CONFLICT DO NOTHING;
+
+		ALTER TABLE invites ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'member';
 	`)
 	return err
 }

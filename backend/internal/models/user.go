@@ -5,8 +5,9 @@ import "time"
 type Role string
 
 const (
-	RoleAdmin  Role = "admin"
-	RoleMember Role = "member"
+	RoleAdmin    Role = "admin"
+	RoleMember   Role = "member"
+	RoleScribbler Role = "scribbler"
 )
 
 type User struct {

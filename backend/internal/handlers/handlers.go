@@ -105,6 +105,7 @@ func (h *Handler) InviteUser(w http.ResponseWriter, r *http.Request) {
 
 	var req struct {
 		Email string `json:"email"`
+		Role  string `json:"role"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid request"}`, http.StatusBadRequest)
@@ -116,13 +117,22 @@ func (h *Handler) InviteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	role := req.Role
+	if role == "" {
+		role = string(models.RoleMember)
+	}
+	if role != string(models.RoleMember) && role != string(models.RoleScribbler) {
+		http.Error(w, `{"error":"invalid role"}`, http.StatusBadRequest)
+		return
+	}
+
 	// Check if user already exists
 	if _, err := db.GetUserByEmail(h.db, req.Email); err == nil {
 		http.Error(w, `{"error":"user with this email already exists"}`, http.StatusConflict)
 		return
 	}
 
-	invite, err := db.CreateInvite(h.db, req.Email)
+	invite, err := db.CreateInvite(h.db, req.Email, role)
 	if err != nil {
 		http.Error(w, `{"error":"could not create invite"}`, http.StatusInternalServerError)
 		return
@@ -180,7 +190,11 @@ func (h *Handler) SetupAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := db.CreateUser(h.db, invite.Email, string(hash), req.Name, models.RoleMember)
+	role := models.Role(invite.Role)
+	if role == "" {
+		role = models.RoleMember
+	}
+	user, err := db.CreateUser(h.db, invite.Email, string(hash), req.Name, role)
 	if err != nil {
 		http.Error(w, `{"error":"could not create account"}`, http.StatusConflict)
 		return
@@ -368,6 +382,43 @@ func (h *Handler) UpdateGalleryTags(w http.ResponseWriter, r *http.Request) {
 	}
 
 	json.NewEncoder(w).Encode(g)
+}
+
+func (h *Handler) UpdateMemberRole(w http.ResponseWriter, r *http.Request) {
+	claims := r.Context().Value(middleware.UserClaimsKey).(*auth.Claims)
+	if claims.Role != string(models.RoleAdmin) {
+		http.Error(w, `{"error":"admin only"}`, http.StatusForbidden)
+		return
+	}
+
+	idStr := r.PathValue("id")
+	var id int
+	if _, err := fmt.Sscanf(idStr, "%d", &id); err != nil {
+		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		return
+	}
+
+	var req struct {
+		Role string `json:"role"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, `{"error":"invalid request"}`, http.StatusBadRequest)
+		return
+	}
+
+	role := models.Role(req.Role)
+	if role != models.RoleMember && role != models.RoleScribbler && role != models.RoleAdmin {
+		http.Error(w, `{"error":"invalid role"}`, http.StatusBadRequest)
+		return
+	}
+
+	user, err := db.UpdateUserRole(h.db, id, role)
+	if err != nil {
+		http.Error(w, `{"error":"user not found"}`, http.StatusNotFound)
+		return
+	}
+
+	json.NewEncoder(w).Encode(user)
 }
 
 func (h *Handler) DeleteGallery(w http.ResponseWriter, r *http.Request) {

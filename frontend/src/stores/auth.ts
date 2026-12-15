@@ -15,6 +15,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => !!token.value)
   const isAdmin = computed(() => user.value?.role === 'admin')
+  const isScribbler = computed(() => user.value?.role === 'scribbler')
 
   function setAuth(t: string, u: User) {
     token.value = t
@@ -45,5 +46,5 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('token')
   }
 
-  return { token, user, isAuthenticated, isAdmin, login, fetchMe, logout }
+  return { token, user, isAuthenticated, isAdmin, isScribbler, login, fetchMe, logout }
 })

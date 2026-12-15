@@ -68,6 +68,7 @@ func main() {
 	mux.Handle("PUT /api/auth/me", protected(http.HandlerFunc(h.UpdateMe)))
 	mux.Handle("POST /api/auth/invite", protected(http.HandlerFunc(h.InviteUser)))
 	mux.Handle("GET /api/members", protected(http.HandlerFunc(h.ListMembers)))
+	mux.Handle("PUT /api/members/{id}/role", protected(http.HandlerFunc(h.UpdateMemberRole)))
 	mux.Handle("GET /api/galleries", protected(http.HandlerFunc(h.ListGalleries)))
 	mux.Handle("POST /api/galleries", protected(http.HandlerFunc(h.CreateGallery)))
 	mux.Handle("POST /api/galleries/fetch-metadata", protected(http.HandlerFunc(h.FetchGalleryMetadata)))
@@ -85,6 +86,8 @@ func main() {
 	mux.Handle("PUT /api/events/{id}", protected(http.HandlerFunc(h.UpdateEvent)))
 	mux.Handle("DELETE /api/events/{id}", protected(http.HandlerFunc(h.DeleteEvent)))
 	mux.Handle("PUT /api/events/{id}/respond", protected(http.HandlerFunc(h.RespondToEvent)))
+	mux.Handle("GET /api/rules", protected(http.HandlerFunc(h.GetRules)))
+	mux.Handle("PUT /api/rules", protected(http.HandlerFunc(h.UpdateRules)))
 
 	port := os.Getenv("PORT")
 	if port == "" {

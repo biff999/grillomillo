@@ -13,8 +13,20 @@ interface Member {
   created_at: string
 }
 
+const roles = [
+  { title: 'Mitglied', value: 'member' },
+  { title: 'Schreiberling', value: 'scribbler' },
+  { title: 'Admin', value: 'admin' },
+]
+
+const inviteRoles = [
+  { title: 'Mitglied', value: 'member' },
+  { title: 'Schreiberling', value: 'scribbler' },
+]
+
 const members = ref<Member[]>([])
 const inviteEmail = ref('')
+const inviteRole = ref('member')
 const inviteMessage = ref('')
 const inviteError = ref('')
 const inviting = ref(false)
@@ -33,16 +45,37 @@ async function sendInvite() {
   try {
     const { data } = await api.post(
       '/auth/invite',
-      { email: inviteEmail.value },
+      { email: inviteEmail.value, role: inviteRole.value },
       { headers: { Authorization: `Bearer ${auth.token}` } },
     )
     inviteMessage.value = data.message
     inviteEmail.value = ''
+    inviteRole.value = 'member'
   } catch (err: any) {
     inviteError.value = err.response?.data?.error || 'Einladung konnte nicht gesendet werden'
   } finally {
     inviting.value = false
   }
+}
+
+async function changeRole(member: Member, newRole: string) {
+  try {
+    await api.put(
+      `/members/${member.id}/role`,
+      { role: newRole },
+      { headers: { Authorization: `Bearer ${auth.token}` } },
+    )
+    member.role = newRole
+  } catch {
+    // revert on error
+    await fetchMembers()
+  }
+}
+
+function roleColor(role: string) {
+  if (role === 'admin') return 'primary'
+  if (role === 'scribbler') return 'secondary'
+  return 'default'
 }
 
 onMounted(fetchMembers)
@@ -64,6 +97,15 @@ onMounted(fetchMembers)
           hide-details
           density="comfortable"
         />
+        <v-select
+          v-model="inviteRole"
+          :items="inviteRoles"
+          label="Rolle"
+          hide-details
+          density="comfortable"
+          class="shrink-0"
+          style="max-width: 180px"
+        />
         <v-btn type="submit" color="primary" :loading="inviting" class="align-self-center">
           Einladung senden
         </v-btn>
@@ -81,8 +123,18 @@ onMounted(fetchMembers)
       <v-card v-for="member in members" :key="member.id" class="mb-3 pa-4">
         <div class="text-subtitle-1 font-weight-medium">{{ member.name }}</div>
         <div class="text-body-2 text-medium-emphasis">{{ member.email }}</div>
-        <div class="d-flex justify-space-between mt-2">
-          <v-chip size="small" :color="member.role === 'admin' ? 'primary' : 'default'">
+        <div class="d-flex justify-space-between align-center mt-2">
+          <v-select
+            v-if="auth.isAdmin && member.id !== auth.user?.id"
+            :model-value="member.role"
+            :items="roles"
+            hide-details
+            density="compact"
+            variant="outlined"
+            style="max-width: 160px"
+            @update:model-value="changeRole(member, $event)"
+          />
+          <v-chip v-else size="small" :color="roleColor(member.role)">
             {{ member.role }}
           </v-chip>
           <span class="text-body-2 text-medium-emphasis">
@@ -107,7 +159,17 @@ onMounted(fetchMembers)
           <td>{{ member.name }}</td>
           <td>{{ member.email }}</td>
           <td>
-            <v-chip size="small" :color="member.role === 'admin' ? 'primary' : 'default'">
+            <v-select
+              v-if="auth.isAdmin && member.id !== auth.user?.id"
+              :model-value="member.role"
+              :items="roles"
+              hide-details
+              density="compact"
+              variant="outlined"
+              style="max-width: 160px"
+              @update:model-value="changeRole(member, $event)"
+            />
+            <v-chip v-else size="small" :color="roleColor(member.role)">
               {{ member.role }}
             </v-chip>
           </td>
