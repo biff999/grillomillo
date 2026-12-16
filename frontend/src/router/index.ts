@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import LoginView from '@/views/LoginView.vue'
+import LoginView from '@/views/login/LoginView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -13,17 +13,17 @@ const router = createRouter({
     {
       path: '/setup-account/:token',
       name: 'setup-account',
-      component: () => import('@/views/SetupAccountView.vue'),
+      component: () => import('@/views/login/SetupAccountView.vue'),
     },
     {
       path: '/forgot-password',
       name: 'forgot-password',
-      component: () => import('@/views/ForgotPasswordView.vue'),
+      component: () => import('@/views/login/ForgotPasswordView.vue'),
     },
     {
       path: '/reset-password/:token',
       name: 'reset-password',
-      component: () => import('@/views/ResetPasswordView.vue'),
+      component: () => import('@/views/login/ResetPasswordView.vue'),
     },
     {
       path: '/',
@@ -58,25 +58,25 @@ const router = createRouter({
     {
       path: '/rules',
       name: 'rules',
-      component: () => import('@/views/RulesView.vue'),
+      component: () => import('@/views/rules/RulesView.vue'),
       meta: { requiresAuth: true },
     },
     {
       path: '/account',
       name: 'account',
-      component: () => import('@/views/AccountView.vue'),
+      component: () => import('@/views/account/AccountView.vue'),
       meta: { requiresAuth: true },
     },
     {
       path: '/members',
       name: 'members',
-      component: () => import('@/views/MembersView.vue'),
+      component: () => import('@/views/members/MembersView.vue'),
       meta: { requiresAuth: true, requiresAdmin: true },
     },
     {
       path: '/backups',
       name: 'backups',
-      component: () => import('@/views/BackupView.vue'),
+      component: () => import('@/views/backup/BackupView.vue'),
       meta: { requiresAuth: true, requiresAdmin: true },
     },
   ],
