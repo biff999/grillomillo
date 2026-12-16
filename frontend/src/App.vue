@@ -27,6 +27,7 @@ const navItems = computed(() => {
     { title: 'Galerie', to: '/gallery', icon: 'mdi-image-multiple' },
     { title: 'Tastings', to: '/voting', icon: 'mdi-glass-wine' },
     { title: 'Statuten', to: '/rules', icon: 'mdi-book-open-variant' },
+    { title: 'Meiern', to: '/meiern', icon: 'mdi-dice-multiple' },
   ]
   if (auth.isAdmin) {
     items.push({ title: 'Mitglieder', to: '/members', icon: 'mdi-account-group' })

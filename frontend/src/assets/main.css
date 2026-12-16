@@ -16,3 +16,13 @@
 
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
+
+/* Custom animations, used as `animate-*` utilities. */
+@theme {
+  --animate-wiggle: wiggle 0.25s ease-in-out infinite;
+
+  @keyframes wiggle {
+    0%, 100% { transform: rotate(-6deg); }
+    50% { transform: rotate(6deg); }
+  }
+}

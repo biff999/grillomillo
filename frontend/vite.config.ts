@@ -5,12 +5,18 @@ import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import basicSsl from '@vitejs/plugin-basic-ssl'
+
+// `npm run dev:https` serves over HTTPS with a self-signed certificate,
+// needed to test motion sensors (Meiern) on a phone in the local network.
+const devHttps = process.env.DEV_HTTPS === '1'
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     vue(),
     vueDevTools(),
+    devHttps && basicSsl(),
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
@@ -54,6 +60,12 @@ export default defineConfig({
       },
     }),
   ],
+  server: {
+    // Same-origin API calls: no CORS, and no mixed content when served over HTTPS.
+    proxy: {
+      '/api': 'http://localhost:8080',
+    },
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
