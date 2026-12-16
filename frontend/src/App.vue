@@ -4,6 +4,7 @@ import { useDisplay, useTheme } from 'vuetify'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AppLogo from '@/components/AppLogo.vue'
+import AppSnackbar from '@/components/AppSnackbar.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -156,5 +157,7 @@ function handleLogout() {
         <RouterView />
       </v-container>
     </v-main>
+
+    <AppSnackbar />
   </v-app>
 </template>

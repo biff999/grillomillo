@@ -2,8 +2,10 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
+import { useSnackbar } from '@/composables/useSnackbar'
 
 const auth = useAuthStore()
+const snackbar = useSnackbar()
 
 type Phase = 'idle' | 'dump' | 'archive' | 'upload' | 'cleanup'
 
@@ -88,13 +90,10 @@ const status = ref<BackupStatus>({ running: false, phase: 'idle', progress: 0 })
 const saving = ref(false)
 const testing = ref(false)
 const starting = ref(false)
-const formMessage = ref<{ type: 'success' | 'error'; text: string } | null>(null)
 
 const remote = ref<RemoteBackup[]>([])
 const remoteLoading = ref(false)
 const remoteError = ref('')
-
-const snackbar = ref({ show: false, color: 'success', text: '' })
 
 let pollTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -174,14 +173,13 @@ function settingsPayload() {
 
 async function saveSettings() {
   saving.value = true
-  formMessage.value = null
   try {
     const { data } = await api.put('/admin/backup/settings', settingsPayload(), authHeaders())
     applyOverview(data)
-    formMessage.value = { type: 'success', text: 'Einstellungen gespeichert' }
+    snackbar.success('Einstellungen gespeichert')
     fetchRemote()
   } catch (err: any) {
-    formMessage.value = { type: 'error', text: errorText(err, 'Speichern fehlgeschlagen') }
+    snackbar.error(errorText(err, 'Speichern fehlgeschlagen'))
   } finally {
     saving.value = false
   }
@@ -189,12 +187,11 @@ async function saveSettings() {
 
 async function testConnection() {
   testing.value = true
-  formMessage.value = null
   try {
     const { data } = await api.post('/admin/backup/test', settingsPayload(), authHeaders())
-    formMessage.value = { type: 'success', text: data.message }
+    snackbar.success(data.message)
   } catch (err: any) {
-    formMessage.value = { type: 'error', text: errorText(err, 'Verbindung fehlgeschlagen') }
+    snackbar.error(errorText(err, 'Verbindung fehlgeschlagen'))
   } finally {
     testing.value = false
   }
@@ -207,7 +204,7 @@ async function startBackup() {
     status.value = { running: true, phase: 'dump', progress: 0 }
     schedulePoll()
   } catch (err: any) {
-    snackbar.value = { show: true, color: 'error', text: errorText(err, 'Backup konnte nicht gestartet werden') }
+    snackbar.error(errorText(err, 'Backup konnte nicht gestartet werden'))
   } finally {
     starting.value = false
   }
@@ -245,9 +242,9 @@ async function onFinished() {
   await fetchOverview()
   const run = runs.value[0]
   if (run?.status === 'success') {
-    snackbar.value = { show: true, color: 'success', text: 'Backup erfolgreich hochgeladen' }
+    snackbar.success('Backup erfolgreich hochgeladen')
   } else if (run?.status === 'failed') {
-    snackbar.value = { show: true, color: 'error', text: 'Backup fehlgeschlagen' }
+    snackbar.error('Backup fehlgeschlagen')
   }
   fetchRemote()
 }
@@ -456,16 +453,6 @@ onBeforeUnmount(stopPolling)
                 prepend-inner-icon="mdi-history"
               />
 
-              <v-alert
-                v-if="formMessage"
-                :type="formMessage.type"
-                variant="tonal"
-                density="compact"
-                class="mt-4"
-              >
-                {{ formMessage.text }}
-              </v-alert>
-
               <div class="d-flex flex-wrap justify-end ga-2 mt-4">
                 <v-btn variant="outlined" prepend-icon="mdi-lan-connect" :loading="testing" @click="testConnection">
                   Verbindung testen
@@ -536,9 +523,5 @@ onBeforeUnmount(stopPolling)
         </v-col>
       </v-row>
     </template>
-
-    <v-snackbar v-model="snackbar.show" :color="snackbar.color" timeout="4000">
-      {{ snackbar.text }}
-    </v-snackbar>
   </div>
 </template>

@@ -2,8 +2,10 @@
 import { ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
+import { useSnackbar } from '@/composables/useSnackbar'
 
 const auth = useAuthStore()
+const snackbar = useSnackbar()
 
 const emit = defineEmits<{
   saved: []
@@ -19,12 +21,10 @@ const formTags = ref<string[]>([])
 const formTagInput = ref('')
 const fetching = ref(false)
 const saving = ref(false)
-const error = ref('')
 
 async function fetchMetadata() {
   if (!formUrl.value) return
   fetching.value = true
-  error.value = ''
   try {
     const { data } = await api.post(
       '/galleries/fetch-metadata',
@@ -35,7 +35,7 @@ async function fetchMetadata() {
     formThumbnail.value = data.thumbnail_url || ''
     formProvider.value = data.provider || ''
   } catch (err: any) {
-    error.value = err.response?.data?.error || 'Metadaten konnten nicht abgerufen werden'
+    snackbar.error(err.response?.data?.error || 'Metadaten konnten nicht abgerufen werden')
   } finally {
     fetching.value = false
   }
@@ -55,11 +55,10 @@ function removeTag(tag: string) {
 
 async function save() {
   if (!formUrl.value || !formDate.value) {
-    error.value = 'Link und Datum sind erforderlich'
+    snackbar.error('Link und Datum sind erforderlich')
     return
   }
   saving.value = true
-  error.value = ''
   try {
     await api.post(
       '/galleries',
@@ -75,7 +74,7 @@ async function save() {
     )
     emit('saved')
   } catch (err: any) {
-    error.value = err.response?.data?.error || 'Galerie konnte nicht erstellt werden'
+    snackbar.error(err.response?.data?.error || 'Galerie konnte nicht erstellt werden')
   } finally {
     saving.value = false
   }
@@ -142,8 +141,6 @@ async function save() {
         </div>
       </div>
     </div>
-
-    <v-alert v-if="error" type="error" density="compact" class="mb-4">{{ error }}</v-alert>
 
     <div class="d-flex ga-2">
       <v-btn color="primary" :loading="saving" :disabled="!formUrl || !formDate" @click="save">

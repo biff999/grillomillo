@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import type { EventDetail } from './types'
+import { useSnackbar } from '@/composables/useSnackbar'
 
 const props = defineProps<{
   event?: EventDetail | null
@@ -17,7 +18,7 @@ const formDate = ref('')
 const formTime = ref('')
 const formDescription = ref('')
 const formLocation = ref('')
-const error = ref('')
+const snackbar = useSnackbar()
 
 watch(
   () => props.event,
@@ -38,14 +39,13 @@ watch(
       formDescription.value = ''
       formLocation.value = ''
     }
-    error.value = ''
   },
   { immediate: true },
 )
 
 function submit() {
   if (!formTitle.value.trim() || !formDate.value) {
-    error.value = 'Titel und Datum sind erforderlich.'
+    snackbar.error('Titel und Datum sind erforderlich.')
     return
   }
   const dateStr = formTime.value ? `${formDate.value}T${formTime.value}` : formDate.value
@@ -104,7 +104,6 @@ function submit() {
         auto-grow
         class="mb-1"
       />
-      <v-alert v-if="error" type="error" density="compact" class="mb-3">{{ error }}</v-alert>
       <div class="d-flex ga-2">
         <v-btn type="submit" color="primary" :loading="saving">
           {{ event ? 'Speichern' : 'Erstellen' }}

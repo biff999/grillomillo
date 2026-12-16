@@ -2,8 +2,10 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
+import { useSnackbar } from '@/composables/useSnackbar'
 
 const auth = useAuthStore()
+const snackbar = useSnackbar()
 
 const name = ref('')
 const birthday = ref('')
@@ -22,13 +24,10 @@ const birthdayDate = computed<Date | null>({
   },
 })
 const saving = ref(false)
-const success = ref(false)
-const error = ref('')
 
 const prefs = ref({ event_reminders: true, birthday_reminders: true })
 const prefsLoading = ref(true)
 const prefsSaving = ref(false)
-const prefsSuccess = ref(false)
 
 // On a page reload the user is fetched asynchronously, so fill the form once it arrives.
 watch(
@@ -58,8 +57,6 @@ onMounted(async () => {
 async function save() {
   if (!name.value.trim()) return
   saving.value = true
-  success.value = false
-  error.value = ''
   try {
     const { data } = await api.put(
       '/auth/me',
@@ -67,9 +64,9 @@ async function save() {
       { headers: { Authorization: `Bearer ${auth.token}` } },
     )
     auth.user = data
-    success.value = true
+    snackbar.success('Profil wurde geändert.')
   } catch {
-    error.value = 'Profil konnte nicht geändert werden.'
+    snackbar.error('Profil konnte nicht geändert werden.')
   } finally {
     saving.value = false
   }
@@ -77,15 +74,13 @@ async function save() {
 
 async function savePrefs() {
   prefsSaving.value = true
-  prefsSuccess.value = false
   try {
     const { data } = await api.put('/notifications/preferences', prefs.value, {
       headers: { Authorization: `Bearer ${auth.token}` },
     })
     prefs.value = data
-    prefsSuccess.value = true
   } catch {
-    // silent
+    snackbar.error('Einstellungen konnten nicht gespeichert werden.')
   } finally {
     prefsSaving.value = false
   }
@@ -126,12 +121,6 @@ async function savePrefs() {
         <v-btn type="submit" color="primary" :loading="saving" :disabled="!name.trim()">
           Speichern
         </v-btn>
-        <v-alert v-if="success" type="success" density="compact" class="mt-3">
-          Profil wurde geändert.
-        </v-alert>
-        <v-alert v-if="error" type="error" density="compact" class="mt-3">
-          {{ error }}
-        </v-alert>
       </v-form>
     </v-card>
 

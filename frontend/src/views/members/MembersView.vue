@@ -2,8 +2,10 @@
 import { ref, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
+import { useSnackbar } from '@/composables/useSnackbar'
 
 const auth = useAuthStore()
+const snackbar = useSnackbar()
 
 interface Member {
   id: number
@@ -27,8 +29,6 @@ const inviteRoles = [
 const members = ref<Member[]>([])
 const inviteEmail = ref('')
 const inviteRole = ref('member')
-const inviteMessage = ref('')
-const inviteError = ref('')
 const inviting = ref(false)
 
 async function fetchMembers() {
@@ -39,8 +39,6 @@ async function fetchMembers() {
 }
 
 async function sendInvite() {
-  inviteMessage.value = ''
-  inviteError.value = ''
   inviting.value = true
   try {
     const { data } = await api.post(
@@ -48,11 +46,11 @@ async function sendInvite() {
       { email: inviteEmail.value, role: inviteRole.value },
       { headers: { Authorization: `Bearer ${auth.token}` } },
     )
-    inviteMessage.value = data.message
+    snackbar.success(data.message)
     inviteEmail.value = ''
     inviteRole.value = 'member'
   } catch (err: any) {
-    inviteError.value = err.response?.data?.error || 'Einladung konnte nicht gesendet werden'
+    snackbar.error(err.response?.data?.error || 'Einladung konnte nicht gesendet werden')
   } finally {
     inviting.value = false
   }
@@ -67,6 +65,7 @@ async function changeRole(member: Member, newRole: string) {
     )
     member.role = newRole
   } catch {
+    snackbar.error('Rolle konnte nicht geändert werden')
     // revert on error
     await fetchMembers()
   }
@@ -109,12 +108,6 @@ onMounted(fetchMembers)
           Einladung senden
         </v-btn>
       </v-form>
-      <v-alert v-if="inviteMessage" type="success" density="compact" class="mt-3">
-        {{ inviteMessage }}
-      </v-alert>
-      <v-alert v-if="inviteError" type="error" density="compact" class="mt-3">
-        {{ inviteError }}
-      </v-alert>
     </v-card>
 
     <!-- Mobile: cards -->

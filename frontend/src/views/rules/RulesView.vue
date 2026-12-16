@@ -2,6 +2,7 @@
 import { ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
+import { useSnackbar } from '@/composables/useSnackbar'
 import { useEditor, EditorContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
@@ -9,6 +10,7 @@ import Underline from '@tiptap/extension-underline'
 import { TextStyle, FontSize } from '@tiptap/extension-text-style'
 
 const auth = useAuthStore()
+const snackbar = useSnackbar()
 
 const content = ref('')
 const editorName = ref('')
@@ -16,8 +18,6 @@ const updatedAt = ref('')
 const loading = ref(true)
 const saving = ref(false)
 const editing = ref(false)
-const error = ref('')
-const saved = ref(false)
 
 const canEdit = auth.isAdmin || auth.isScribbler
 
@@ -99,7 +99,7 @@ async function loadRules() {
     updatedAt.value = data.updated_at || ''
     editor.value?.commands.setContent(content.value)
   } catch {
-    error.value = 'Statuten konnten nicht geladen werden.'
+    snackbar.error('Statuten konnten nicht geladen werden.')
   } finally {
     loading.value = false
   }
@@ -119,7 +119,6 @@ function cancelEditing() {
 
 async function saveRules() {
   saving.value = true
-  error.value = ''
   try {
     const html = editor.value?.getHTML() || ''
     const { data } = await api.put('/rules', { content: html }, {
@@ -130,10 +129,9 @@ async function saveRules() {
     updatedAt.value = data.updated_at || ''
     editing.value = false
     editor.value?.setEditable(false)
-    saved.value = true
-    setTimeout(() => { saved.value = false }, 2000)
+    snackbar.success('Statuten gespeichert.')
   } catch {
-    error.value = 'Statuten konnten nicht gespeichert werden.'
+    snackbar.error('Statuten konnten nicht gespeichert werden.')
   } finally {
     saving.value = false
   }
@@ -202,14 +200,6 @@ onBeforeUnmount(() => {
         Bearbeiten
       </v-btn>
     </div>
-
-    <v-alert v-if="error" type="error" density="compact" closable class="mb-4" @click:close="error = ''">
-      {{ error }}
-    </v-alert>
-
-    <v-alert v-if="saved" type="success" density="compact" class="mb-4">
-      Statuten gespeichert.
-    </v-alert>
 
     <div v-if="loading" class="text-center text-medium-emphasis pa-8">Laden...</div>
 

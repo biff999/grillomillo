@@ -2,18 +2,19 @@
 import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
+import { useSnackbar } from '@/composables/useSnackbar'
 import type { EventDetail } from './types'
 import EventCard from './EventCard.vue'
 import EventForm from './EventForm.vue'
 
 const auth = useAuthStore()
+const snackbar = useSnackbar()
 
 const events = ref<EventDetail[]>([])
 const expanded = ref<number[]>([])
 const showForm = ref(false)
 const editingEvent = ref<EventDetail | null>(null)
 const saving = ref(false)
-const error = ref('')
 
 const today = computed(() => new Date(new Date().toDateString()))
 
@@ -82,7 +83,6 @@ function cancelForm() {
 
 async function saveEvent(payload: { title: string; date: string; description: string | null; location: string | null }) {
   saving.value = true
-  error.value = ''
   try {
     if (editingEvent.value) {
       await api.put(`/events/${editingEvent.value.id}`, payload, {
@@ -96,7 +96,7 @@ async function saveEvent(payload: { title: string; date: string; description: st
     cancelForm()
     await loadEvents()
   } catch (err: any) {
-    error.value = err.response?.data?.error || 'Event konnte nicht gespeichert werden.'
+    snackbar.error(err.response?.data?.error || 'Event konnte nicht gespeichert werden.')
   } finally {
     saving.value = false
   }
@@ -122,7 +122,7 @@ async function respond(eventId: number, status: string) {
       events.value[idx] = data
     }
   } catch {
-    error.value = 'Antwort konnte nicht gespeichert werden.'
+    snackbar.error('Antwort konnte nicht gespeichert werden.')
   }
 }
 
@@ -158,10 +158,6 @@ onMounted(loadEvents)
       @save="saveEvent"
       @cancel="cancelForm"
     />
-
-    <v-alert v-if="error" type="error" density="compact" closable class="mb-4" @click:close="error = ''">
-      {{ error }}
-    </v-alert>
 
     <!-- Pending response -->
     <div v-if="pendingEvents.length" class="mb-6">

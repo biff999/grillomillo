@@ -3,16 +3,17 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
+import { useSnackbar } from '@/composables/useSnackbar'
 import type { TastingEntry } from './types'
 
 const auth = useAuthStore()
 const router = useRouter()
+const snackbar = useSnackbar()
 
 const tastings = ref<TastingEntry[]>([])
 const showForm = ref(false)
 const formName = ref('')
 const saving = ref(false)
-const error = ref('')
 
 async function loadTastings() {
   const { data } = await api.get('/tastings', {
@@ -24,7 +25,6 @@ async function loadTastings() {
 async function createTasting() {
   if (!formName.value.trim()) return
   saving.value = true
-  error.value = ''
   try {
     const { data } = await api.post(
       '/tastings',
@@ -35,7 +35,7 @@ async function createTasting() {
     showForm.value = false
     router.push({ name: 'tasting-detail', params: { id: data.id } })
   } catch {
-    error.value = 'Tasting konnte nicht erstellt werden.'
+    snackbar.error('Tasting konnte nicht erstellt werden.')
   } finally {
     saving.value = false
   }
@@ -75,7 +75,6 @@ onMounted(loadTastings)
           Erstellen
         </v-btn>
       </v-form>
-      <v-alert v-if="error" type="error" density="compact" class="mt-3">{{ error }}</v-alert>
     </v-card>
 
     <div v-if="tastings.length === 0 && !showForm" class="text-center text-medium-emphasis pa-8">

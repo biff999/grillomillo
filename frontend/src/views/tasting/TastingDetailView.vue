@@ -3,17 +3,19 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
+import { useSnackbar } from '@/composables/useSnackbar'
 import type { TastingDetail, Vote, Item } from './types'
 import MyRatings from './MyRatings.vue'
 import ItemsTable from './ItemsTable.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
+const snackbar = useSnackbar()
 const tastingId = Number(route.params.id)
 
 const tasting = ref<TastingDetail | null>(null)
 const loading = ref(true)
-const error = ref('')
+const loadError = ref('')
 
 const newItemName = ref('')
 const newItemPrice = ref('')
@@ -116,7 +118,9 @@ async function loadTasting() {
       }
     }
   } catch {
-    error.value = 'Tasting konnte nicht geladen werden.'
+    // On the first load there is nothing to show, so the error replaces the page.
+    if (tasting.value) snackbar.error('Tasting konnte nicht geladen werden.')
+    else loadError.value = 'Tasting konnte nicht geladen werden.'
   } finally {
     loading.value = false
   }
@@ -136,7 +140,7 @@ async function addItem() {
     newItemPrice.value = ''
     await loadTasting()
   } catch {
-    error.value = 'Artikel konnte nicht hinzugefügt werden.'
+    snackbar.error('Artikel konnte nicht hinzugefügt werden.')
   } finally {
     addingItem.value = false
   }
@@ -149,7 +153,7 @@ async function removeItem(itemId: number) {
     })
     await loadTasting()
   } catch {
-    error.value = 'Artikel konnte nicht entfernt werden.'
+    snackbar.error('Artikel konnte nicht entfernt werden.')
   }
 }
 
@@ -160,7 +164,7 @@ async function joinTasting() {
     })
     await loadTasting()
   } catch {
-    error.value = 'Beitritt fehlgeschlagen.'
+    snackbar.error('Beitritt fehlgeschlagen.')
   }
 }
 
@@ -174,7 +178,7 @@ async function rateItem(itemId: number, score: number) {
     })
     await loadTasting()
   } catch {
-    error.value = 'Bewertung konnte nicht gespeichert werden.'
+    snackbar.error('Bewertung konnte nicht gespeichert werden.')
   }
 }
 
@@ -192,7 +196,7 @@ onMounted(loadTasting)
 <template>
   <div>
     <div v-if="loading" class="text-center text-medium-emphasis pa-8">Laden...</div>
-    <v-alert v-else-if="error && !tasting" type="error">{{ error }}</v-alert>
+    <v-alert v-else-if="loadError" type="error">{{ loadError }}</v-alert>
 
     <template v-else-if="tasting">
       <!-- Header -->
@@ -220,10 +224,6 @@ onMounted(loadTasting)
           {{ p.user_name }}
         </v-chip>
       </div>
-
-      <v-alert v-if="error" type="error" density="compact" closable class="mb-4" @click:close="error = ''">
-        {{ error }}
-      </v-alert>
 
       <!-- Join -->
       <v-card v-if="!isParticipant && !isLocked" class="mb-4 pa-4 text-center">
