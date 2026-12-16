@@ -1,6 +1,7 @@
 import 'vuetify/styles'
 import '@mdi/font/css/materialdesignicons.css'
 import { createVuetify } from 'vuetify'
+import { md3 } from 'vuetify/blueprints'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 
@@ -11,6 +12,7 @@ function getInitialTheme(): string {
 }
 
 export default createVuetify({
+  blueprint: md3,
   components,
   directives,
   theme: {
@@ -57,19 +59,28 @@ export default createVuetify({
   defaults: {
     VBtn: {
       variant: 'flat',
-      rounded: 'md',
     },
     VCard: {
-      rounded: 'lg',
       variant: 'elevated',
     },
+    // Drawer is secondary-colored; primary buttons would be red on navy.
+    VNavigationDrawer: {
+      VBtn: {
+        color: null,
+      },
+    },
     VTextField: {
-      variant: 'outlined',
       density: 'comfortable',
     },
     VSelect: {
-      variant: 'outlined',
       density: 'comfortable',
+    },
+    VTextarea: {
+      density: 'comfortable',
+    },
+    VSwitch: {
+      inset: 'material',
+      color: 'primary',
     },
   },
 })

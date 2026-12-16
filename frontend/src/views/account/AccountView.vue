@@ -118,7 +118,6 @@ async function savePrefs() {
         <v-switch
           v-model="prefs.event_reminders"
           label="Events (1 Woche vorher)"
-          color="primary"
           hide-details
           density="compact"
           class="mb-2"
@@ -127,14 +126,10 @@ async function savePrefs() {
         <v-switch
           v-model="prefs.birthday_reminders"
           label="Geburtstage"
-          color="primary"
           hide-details
           density="compact"
           @update:model-value="savePrefs"
         />
-        <v-alert v-if="prefsSuccess" type="success" density="compact" class="mt-3">
-          Einstellungen gespeichert.
-        </v-alert>
       </template>
     </v-card>
   </div>

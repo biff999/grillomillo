@@ -403,8 +403,6 @@ onBeforeUnmount(stopPolling)
               <v-switch
                 v-model="form.enabled"
                 label="Automatische wöchentliche Backups"
-                color="primary"
-                inset
                 hide-details
                 class="mb-2"
               />
@@ -487,6 +485,7 @@ onBeforeUnmount(stopPolling)
                 icon="mdi-refresh"
                 variant="text"
                 size="small"
+                color="on-surface-variant"
                 :loading="remoteLoading"
                 :disabled="!isConfigured"
                 aria-label="Aktualisieren"

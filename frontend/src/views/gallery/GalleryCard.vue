@@ -131,6 +131,7 @@ async function deleteGallery() {
         icon="mdi-tag-outline"
         size="small"
         variant="text"
+        color="on-surface-variant"
         title="Tags bearbeiten"
         @click.prevent="startEditTags"
       />

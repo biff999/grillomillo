@@ -38,6 +38,7 @@ const sortedItems = computed(() => [...props.items].sort((a, b) => a.rank - b.ra
                 icon="mdi-dots-vertical"
                 size="x-small"
                 variant="text"
+                color="on-surface-variant"
               />
             </template>
             <v-list density="compact">
