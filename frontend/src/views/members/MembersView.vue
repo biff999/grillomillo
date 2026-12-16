@@ -23,12 +23,21 @@ const roles = [
   { title: 'Admin', value: 'admin' },
 ]
 
+interface Invite {
+  id: number
+  email: string
+  role: string
+  expires_at: string
+  created_at: string
+}
+
 const inviteRoles = [
   { title: 'Mitglied', value: 'member' },
   { title: 'Schreiberling', value: 'scribbler' },
 ]
 
 const members = ref<Member[]>([])
+const invites = ref<Invite[]>([])
 const inviteEmail = ref('')
 const inviteRole = ref('member')
 const inviting = ref(false)
@@ -38,6 +47,35 @@ async function fetchMembers() {
     headers: { Authorization: `Bearer ${auth.token}` },
   })
   members.value = data || []
+}
+
+async function fetchInvites() {
+  if (!auth.isAdmin) return
+  const { data } = await api.get('/invites', {
+    headers: { Authorization: `Bearer ${auth.token}` },
+  })
+  invites.value = data || []
+}
+
+function isExpired(invite: Invite) {
+  return new Date(invite.expires_at) < new Date()
+}
+
+function roleTitle(role: string) {
+  return roles.find((r) => r.value === role)?.title ?? role
+}
+
+async function revokeInvite(invite: Invite) {
+  if (!confirm(`Einladung für ${invite.email} zurückziehen?`)) return
+  try {
+    await api.delete(`/invites/${invite.id}`, {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    })
+    invites.value = invites.value.filter((i) => i.id !== invite.id)
+    snackbar.success('Einladung zurückgezogen')
+  } catch (err: any) {
+    snackbar.error(err.response?.data?.error || 'Einladung konnte nicht zurückgezogen werden')
+  }
 }
 
 async function sendInvite() {
@@ -51,6 +89,7 @@ async function sendInvite() {
     snackbar.success(data.message)
     inviteEmail.value = ''
     inviteRole.value = 'member'
+    await fetchInvites()
   } catch (err: any) {
     snackbar.error(err.response?.data?.error || 'Einladung konnte nicht gesendet werden')
   } finally {
@@ -92,7 +131,10 @@ function roleColor(role: string) {
   return 'default'
 }
 
-onMounted(fetchMembers)
+onMounted(() => {
+  fetchMembers()
+  fetchInvites()
+})
 </script>
 
 <template>
@@ -123,6 +165,35 @@ onMounted(fetchMembers)
           Einladung senden
         </v-btn>
       </v-form>
+    </v-card>
+
+    <v-card v-if="auth.isAdmin && invites.length" class="mb-6">
+      <v-card-title>Offene Einladungen</v-card-title>
+      <v-list lines="two">
+        <v-list-item v-for="invite in invites" :key="invite.id" prepend-icon="mdi-email-fast-outline">
+          <v-list-item-title class="text-truncate">{{ invite.email }}</v-list-item-title>
+          <v-list-item-subtitle>
+            {{ roleTitle(invite.role) }} · eingeladen am
+            {{ new Date(invite.created_at).toLocaleDateString('de-DE') }}
+          </v-list-item-subtitle>
+          <template #append>
+            <v-chip
+              size="small"
+              :color="isExpired(invite) ? 'error' : 'secondary'"
+              class="mr-1"
+            >
+              {{ isExpired(invite) ? 'Abgelaufen' : 'Ausstehend' }}
+            </v-chip>
+            <v-btn
+              icon="mdi-close"
+              variant="text"
+              size="small"
+              aria-label="Einladung zurückziehen"
+              @click="revokeInvite(invite)"
+            />
+          </template>
+        </v-list-item>
+      </v-list>
     </v-card>
 
     <!-- Mobile: cards -->
