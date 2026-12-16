@@ -75,10 +75,15 @@ func FailStaleBackupRuns(db *sql.DB) error {
 	return err
 }
 
+// ListBackupRuns returns the newest runs first. A limit <= 0 returns all runs.
 func ListBackupRuns(db *sql.DB, limit int) ([]models.BackupRun, error) {
+	var lim any
+	if limit > 0 {
+		lim = limit
+	}
 	rows, err := db.Query(`
 		SELECT id, trigger, status, started_at, finished_at, object_key, size_bytes, error
-		FROM backup_runs ORDER BY started_at DESC LIMIT $1`, limit)
+		FROM backup_runs ORDER BY started_at DESC LIMIT $1`, lim)
 	if err != nil {
 		return nil, err
 	}
@@ -106,4 +111,66 @@ func LastScheduledBackupStart(db *sql.DB) (*time.Time, error) {
 		return nil, nil
 	}
 	return &t.Time, nil
+}
+
+// BackupState is this server's backup configuration and history, which a
+// restore must not roll back.
+type BackupState struct {
+	Settings *models.BackupSettings
+	Runs     []models.BackupRun
+}
+
+func SnapshotBackupState(db *sql.DB) (*BackupState, error) {
+	settings, err := GetBackupSettings(db)
+	if err != nil {
+		return nil, err
+	}
+	runs, err := ListBackupRuns(db, 0)
+	if err != nil {
+		return nil, err
+	}
+	return &BackupState{Settings: settings, Runs: runs}, nil
+}
+
+// RestoreBackupState writes a snapshot back after a restore. Settings are only
+// written back if they were configured, so restoring onto a fresh server keeps
+// the settings from the backup.
+func RestoreBackupState(db *sql.DB, state *BackupState) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if s := state.Settings; s.HasAppKey {
+		_, err := tx.Exec(`
+			UPDATE backup_settings SET
+				enabled = $1, endpoint = $2, bucket = $3, prefix = $4, key_id = $5,
+				retention = $6, weekday = $7, hour = $8, app_key_enc = $9, updated_at = $10
+			WHERE id = 1`,
+			s.Enabled, s.Endpoint, s.Bucket, s.Prefix, s.KeyID, s.Retention, s.Weekday, s.Hour, s.AppKeyEnc, s.UpdatedAt,
+		)
+		if err != nil {
+			return err
+		}
+	}
+
+	if _, err := tx.Exec(`DELETE FROM backup_runs`); err != nil {
+		return err
+	}
+	for _, r := range state.Runs {
+		_, err := tx.Exec(`
+			INSERT INTO backup_runs (id, trigger, status, started_at, finished_at, object_key, size_bytes, error)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			r.ID, r.Trigger, r.Status, r.StartedAt, r.FinishedAt, r.ObjectKey, r.SizeBytes, r.Error,
+		)
+		if err != nil {
+			return err
+		}
+	}
+	_, err = tx.Exec(`SELECT setval(pg_get_serial_sequence('backup_runs', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM backup_runs`)
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
 }

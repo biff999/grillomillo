@@ -18,9 +18,10 @@ import (
 	"github.com/biff999/grillomillo/backend/internal/db"
 	"github.com/biff999/grillomillo/backend/internal/email"
 	"github.com/biff999/grillomillo/backend/internal/models"
+	"github.com/minio/minio-go/v7"
 )
 
-var ErrAlreadyRunning = errors.New("es läuft bereits ein Backup")
+var ErrAlreadyRunning = errors.New("es läuft bereits ein Backup oder eine Wiederherstellung")
 
 const runTimeout = 1 * time.Hour
 
@@ -32,15 +33,30 @@ const (
 	PhaseArchive Phase = "archive"
 	PhaseUpload  Phase = "upload"
 	PhaseCleanup Phase = "cleanup"
+
+	// Restore phases
+	PhaseDownload Phase = "download"
+	PhaseExtract  Phase = "extract"
+	PhaseDatabase Phase = "database"
+	PhaseFiles    Phase = "files"
+)
+
+type Operation string
+
+const (
+	OpBackup  Operation = "backup"
+	OpRestore Operation = "restore"
 )
 
 // Status is the live state of the current run, polled by the frontend.
 type Status struct {
-	Running   bool       `json:"running"`
-	Phase     Phase      `json:"phase"`
-	Progress  float64    `json:"progress"` // 0..1, only meaningful during upload
-	RunID     int        `json:"run_id,omitempty"`
-	StartedAt *time.Time `json:"started_at,omitempty"`
+	Running     bool           `json:"running"`
+	Operation   Operation      `json:"operation,omitempty"`
+	Phase       Phase          `json:"phase"`
+	Progress    float64        `json:"progress"` // 0..1, only meaningful during upload/download
+	RunID       int            `json:"run_id,omitempty"`
+	StartedAt   *time.Time     `json:"started_at,omitempty"`
+	LastRestore *RestoreResult `json:"last_restore,omitempty"`
 }
 
 type Service struct {
@@ -51,10 +67,11 @@ type Service struct {
 	box         *secretBox
 	loc         *time.Location
 
-	mu          sync.Mutex
-	status      Status
-	uploadTotal int64
-	uploaded    atomic.Int64
+	mu            sync.Mutex
+	status        Status
+	transferTotal int64
+	transferred   atomic.Int64
+	lastRestore   *RestoreResult
 }
 
 func NewService(database *sql.DB, sender *email.Sender, databaseURL, dataDir, encryptionKey string) (*Service, error) {
@@ -85,9 +102,10 @@ func (s *Service) Status() Status {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := s.status
-	if st.Phase == PhaseUpload && s.uploadTotal > 0 {
-		st.Progress = min(float64(s.uploaded.Load())/float64(s.uploadTotal), 1)
+	if (st.Phase == PhaseUpload || st.Phase == PhaseDownload) && s.transferTotal > 0 {
+		st.Progress = min(float64(s.transferred.Load())/float64(s.transferTotal), 1)
 	}
+	st.LastRestore = s.lastRestore
 	return st
 }
 
@@ -120,15 +138,20 @@ func (s *Service) ListRemote(ctx context.Context) ([]RemoteBackup, error) {
 	if err != nil {
 		return nil, err
 	}
-	appKey, err := s.storedAppKey()
-	if err != nil {
-		return nil, err
-	}
-	client, err := newClient(cfg, appKey)
+	client, err := s.storedClient(cfg)
 	if err != nil {
 		return nil, err
 	}
 	return listBackups(ctx, client, cfg)
+}
+
+// storedClient builds a B2 client from the saved settings and key.
+func (s *Service) storedClient(cfg *models.BackupSettings) (*minio.Client, error) {
+	appKey, err := s.storedAppKey()
+	if err != nil {
+		return nil, err
+	}
+	return newClient(cfg, appKey)
 }
 
 func (s *Service) storedAppKey() (string, error) {
@@ -159,9 +182,9 @@ func (s *Service) Start(trigger string) (*models.BackupRun, error) {
 		return nil, err
 	}
 
-	s.status = Status{Running: true, Phase: PhaseDump, RunID: run.ID, StartedAt: &run.StartedAt}
-	s.uploadTotal = 0
-	s.uploaded.Store(0)
+	s.status = Status{Running: true, Operation: OpBackup, Phase: PhaseDump, RunID: run.ID, StartedAt: &run.StartedAt}
+	s.transferTotal = 0
+	s.transferred.Store(0)
 
 	go s.execute(run, cfg)
 	return run, nil
@@ -203,11 +226,7 @@ func (s *Service) perform(run *models.BackupRun, cfg *models.BackupSettings) (st
 	defer cancel()
 
 	// Fail fast on bad credentials before doing the expensive work.
-	appKey, err := s.storedAppKey()
-	if err != nil {
-		return "", 0, err
-	}
-	client, err := newClient(cfg, appKey)
+	client, err := s.storedClient(cfg)
 	if err != nil {
 		return "", 0, err
 	}
@@ -241,13 +260,10 @@ func (s *Service) perform(run *models.BackupRun, cfg *models.BackupSettings) (st
 		return "", 0, err
 	}
 
-	s.mu.Lock()
-	s.status.Phase = PhaseUpload
-	s.uploadTotal = info.Size()
-	s.mu.Unlock()
+	s.startTransfer(PhaseUpload, info.Size())
 
 	key := cfg.Prefix + name
-	if err := upload(ctx, client, cfg, key, f, info.Size(), progressCounter{&s.uploaded}); err != nil {
+	if err := upload(ctx, client, cfg, key, f, info.Size(), progressCounter{&s.transferred}); err != nil {
 		return "", 0, fmt.Errorf("Upload fehlgeschlagen: %w", err)
 	}
 
@@ -263,10 +279,24 @@ func (s *Service) perform(run *models.BackupRun, cfg *models.BackupSettings) (st
 	return key, info.Size(), nil
 }
 
+func (s *Service) startTransfer(p Phase, total int64) {
+	s.mu.Lock()
+	s.status.Phase = p
+	s.transferTotal = total
+	s.transferred.Store(0)
+	s.mu.Unlock()
+}
+
 // progressCounter is fed every chunk minio-go uploads.
 type progressCounter struct{ n *atomic.Int64 }
 
 func (p progressCounter) Read(b []byte) (int, error) {
+	p.n.Add(int64(len(b)))
+	return len(b), nil
+}
+
+// Write counts downloaded bytes.
+func (p progressCounter) Write(b []byte) (int, error) {
 	p.n.Add(int64(len(b)))
 	return len(b), nil
 }
@@ -293,6 +323,7 @@ func (s *Service) StartScheduler() {
 	if err := db.FailStaleBackupRuns(s.db); err != nil {
 		log.Printf("ERROR cleaning up stale backup runs: %v", err)
 	}
+	removeRestoreLeftovers(s.dataDir)
 	go func() {
 		ticker := time.NewTicker(1 * time.Minute)
 		defer ticker.Stop()

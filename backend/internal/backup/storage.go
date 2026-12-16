@@ -145,3 +145,25 @@ func applyRetention(ctx context.Context, client *minio.Client, s *models.BackupS
 	}
 	return deleted, nil
 }
+
+// isBackupKey reports whether key names a backup object this app created.
+func isBackupKey(s *models.BackupSettings, key string) bool {
+	return strings.HasPrefix(key, backupPrefix(s)) && strings.HasSuffix(key, ".tar.gz") && !strings.Contains(key, "..")
+}
+
+// download writes the object to w. It reports the object size via onSize
+// before the body is copied, so progress can be shown.
+func download(ctx context.Context, client *minio.Client, s *models.BackupSettings, key string, w io.Writer, onSize func(int64)) error {
+	obj, err := client.GetObject(ctx, s.Bucket, key, minio.GetObjectOptions{})
+	if err != nil {
+		return err
+	}
+	defer obj.Close()
+	info, err := obj.Stat()
+	if err != nil {
+		return err
+	}
+	onSize(info.Size)
+	_, err = io.Copy(w, obj)
+	return err
+}

@@ -79,12 +79,16 @@ func writeArchive(outPath, dumpPath, dataDir string) error {
 			if err != nil {
 				return err
 			}
-			if !d.Type().IsRegular() {
-				return nil
-			}
 			rel, err := filepath.Rel(dataDir, path)
 			if err != nil {
 				return err
+			}
+			// Staging dirs of a restore are not part of the data.
+			if d.IsDir() && isRestoreTemp(rel) {
+				return filepath.SkipDir
+			}
+			if !d.Type().IsRegular() {
+				return nil
 			}
 			return addFile(tw, path, filepath.ToSlash(filepath.Join("data", rel)))
 		})

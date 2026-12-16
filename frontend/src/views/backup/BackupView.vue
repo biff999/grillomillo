@@ -1,13 +1,26 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
 import { useSnackbar } from '@/composables/useSnackbar'
 
 const auth = useAuthStore()
+const router = useRouter()
 const snackbar = useSnackbar()
 
-type Phase = 'idle' | 'dump' | 'archive' | 'upload' | 'cleanup'
+type Phase =
+  | 'idle'
+  | 'dump'
+  | 'archive'
+  | 'upload'
+  | 'cleanup'
+  | 'transfer' // client-side only: uploading a file for restore
+  | 'download'
+  | 'extract'
+  | 'database'
+  | 'files'
+type Operation = 'backup' | 'restore'
 
 interface BackupSettings {
   enabled: boolean
@@ -32,12 +45,20 @@ interface BackupRun {
   error?: string
 }
 
+interface RestoreResult {
+  source: string
+  finished_at: string
+  error?: string
+}
+
 interface BackupStatus {
   running: boolean
+  operation?: Operation
   phase: Phase
   progress: number
   run_id?: number
   started_at?: string
+  last_restore?: RestoreResult
 }
 
 interface RemoteBackup {
@@ -62,11 +83,23 @@ const hours = Array.from({ length: 24 }, (_, h) => ({
   value: h,
 }))
 
-const phases: { key: Exclude<Phase, 'idle'>; label: string; icon: string }[] = [
+type PhaseInfo = { key: Exclude<Phase, 'idle'>; label: string; icon: string }
+
+const backupPhases: PhaseInfo[] = [
   { key: 'dump', label: 'Datenbank exportieren', icon: 'mdi-database-export' },
   { key: 'archive', label: 'Archiv packen', icon: 'mdi-package-variant-closed' },
   { key: 'upload', label: 'Hochladen', icon: 'mdi-cloud-upload' },
   { key: 'cleanup', label: 'Aufräumen', icon: 'mdi-broom' },
+]
+
+const restoreFetchPhases: Record<'remote' | 'file', PhaseInfo> = {
+  remote: { key: 'download', label: 'Herunterladen', icon: 'mdi-cloud-download' },
+  file: { key: 'transfer', label: 'Datei hochladen', icon: 'mdi-file-upload' },
+}
+const restorePhases: PhaseInfo[] = [
+  { key: 'extract', label: 'Archiv entpacken', icon: 'mdi-package-variant' },
+  { key: 'database', label: 'Datenbank einspielen', icon: 'mdi-database-import' },
+  { key: 'files', label: 'Dateien ersetzen', icon: 'mdi-folder-sync' },
 ]
 
 const loading = ref(true)
@@ -95,6 +128,14 @@ const remote = ref<RemoteBackup[]>([])
 const remoteLoading = ref(false)
 const remoteError = ref('')
 
+// Restore
+type RestoreSource = { kind: 'remote'; key: string } | { kind: 'file'; file: File }
+const restoreFile = ref<File | null>(null)
+const restoreTarget = ref<RestoreSource | null>(null)
+const restoreConfirmed = ref(false)
+const restoreSource = ref<'remote' | 'file'>('remote')
+const uploadProgress = ref<number | null>(null) // set while the file is being uploaded
+
 let pollTimer: ReturnType<typeof setTimeout> | null = null
 
 function authHeaders() {
@@ -111,20 +152,50 @@ const isConfigured = computed(
 
 const lastRun = computed(() => runs.value.find((r) => r.status !== 'running'))
 
-const activePhaseIndex = computed(() => phases.findIndex((p) => p.key === status.value.phase))
+// While a restore file is uploaded, the server knows nothing yet: show a local status.
+const displayStatus = computed<BackupStatus>(() =>
+  uploadProgress.value !== null
+    ? { running: true, operation: 'restore', phase: 'transfer', progress: uploadProgress.value }
+    : status.value,
+)
+
+const isRestore = computed(() => displayStatus.value.operation === 'restore')
+
+const phases = computed(() =>
+  isRestore.value ? [restoreFetchPhases[restoreSource.value], ...restorePhases] : backupPhases,
+)
+
+const activePhaseIndex = computed(() =>
+  phases.value.findIndex((p) => p.key === displayStatus.value.phase),
+)
+
+const showsProgress = computed(() => ['upload', 'download', 'transfer'].includes(displayStatus.value.phase))
+
+const lastRestore = computed(() => status.value.last_restore)
 
 const phaseText = computed(() => {
-  switch (status.value.phase) {
+  const percent = `${Math.round(displayStatus.value.progress * 100)} %`
+  switch (displayStatus.value.phase) {
+    case 'transfer':
+      return `Datei wird hochgeladen … ${percent}`
+    case 'download':
+      return `Wird von Backblaze heruntergeladen … ${percent}`
+    case 'extract':
+      return 'Archiv wird geprüft und entpackt …'
+    case 'database':
+      return 'Datenbank wird eingespielt …'
+    case 'files':
+      return 'Bilder und Dateien werden ersetzt …'
     case 'dump':
       return 'Datenbank wird exportiert …'
     case 'archive':
       return 'Archiv wird erstellt …'
     case 'upload':
-      return `Wird zu Backblaze hochgeladen … ${Math.round(status.value.progress * 100)} %`
+      return `Wird zu Backblaze hochgeladen … ${percent}`
     case 'cleanup':
       return 'Alte Backups werden aufgeräumt …'
     default:
-      return 'Backup wird gestartet …'
+      return isRestore.value ? 'Wiederherstellung wird gestartet …' : 'Backup wird gestartet …'
   }
 })
 
@@ -146,6 +217,9 @@ function applyOverview(data: any) {
   runs.value = data.runs || []
   nextRunAt.value = data.next_run_at
   status.value = data.status
+  if (data.status.running && data.status.operation === 'restore') {
+    restoreSource.value = data.status.phase === 'download' ? 'remote' : 'file'
+  }
 }
 
 async function fetchOverview() {
@@ -222,13 +296,55 @@ function stopPolling() {
   }
 }
 
+function openRestore(source: RestoreSource) {
+  restoreConfirmed.value = false
+  restoreTarget.value = source
+}
+
+async function startRestore() {
+  const target = restoreTarget.value
+  if (!target) return
+  restoreTarget.value = null
+  restoreSource.value = target.kind
+  try {
+    if (target.kind === 'remote') {
+      const { data } = await api.post<BackupStatus>(
+        '/admin/backup/restore',
+        { key: target.key },
+        authHeaders(),
+      )
+      status.value = data
+    } else {
+      const form = new FormData()
+      form.append('file', target.file)
+      uploadProgress.value = 0
+      const { data } = await api.post<BackupStatus>('/admin/backup/restore/upload', form, {
+        ...authHeaders(),
+        onUploadProgress: (e) => {
+          uploadProgress.value = e.total ? e.loaded / e.total : 0
+        },
+      })
+      status.value = data
+      restoreFile.value = null
+    }
+    schedulePoll()
+  } catch (err: any) {
+    snackbar.error(errorText(err, 'Wiederherstellung konnte nicht gestartet werden'))
+  } finally {
+    uploadProgress.value = null
+  }
+}
+
 async function poll() {
   pollTimer = null
   try {
+    const operation = status.value.operation
     const { data } = await api.get<BackupStatus>('/admin/backup/status', authHeaders())
     status.value = data
     if (data.running) {
       schedulePoll()
+    } else if (operation === 'restore') {
+      await onRestoreFinished()
     } else {
       await onFinished()
     }
@@ -246,6 +362,23 @@ async function onFinished() {
   } else if (run?.status === 'failed') {
     snackbar.error('Backup fehlgeschlagen')
   }
+  fetchRemote()
+}
+
+async function onRestoreFinished() {
+  const result = status.value.last_restore
+  if (result?.error) {
+    snackbar.error('Wiederherstellung fehlgeschlagen')
+  } else {
+    snackbar.success('Backup erfolgreich wiederhergestellt')
+    // The user table was replaced: the own account may have changed or be gone.
+    await auth.fetchMe()
+    if (!auth.isAuthenticated) {
+      router.push({ name: 'login' })
+      return
+    }
+  }
+  await fetchOverview()
   fetchRemote()
 }
 
@@ -305,7 +438,7 @@ onBeforeUnmount(stopPolling)
     <template v-else>
       <!-- Status -->
       <v-card class="mb-6 pa-4 pa-sm-6">
-        <div v-if="status.running" class="d-flex flex-column align-center text-center">
+        <div v-if="displayStatus.running" class="d-flex flex-column align-center text-center">
           <div class="position-relative d-flex align-center justify-center my-4 w-24 h-24">
             <span
               class="position-absolute rounded-circle bg-primary opacity-20 w-full h-full motion-safe:animate-ping"
@@ -317,12 +450,12 @@ onBeforeUnmount(stopPolling)
             </v-avatar>
           </div>
 
-          <div class="text-h6 mb-1">Backup läuft</div>
+          <div class="text-h6 mb-1">{{ isRestore ? 'Wiederherstellung läuft' : 'Backup läuft' }}</div>
           <div class="text-body-2 text-medium-emphasis mb-4">{{ phaseText }}</div>
 
           <v-progress-linear
-            :model-value="status.progress * 100"
-            :indeterminate="status.phase !== 'upload'"
+            :model-value="displayStatus.progress * 100"
+            :indeterminate="!showsProgress"
             color="primary"
             rounded
             height="8"
@@ -371,14 +504,28 @@ onBeforeUnmount(stopPolling)
             color="primary"
             prepend-icon="mdi-cloud-upload"
             :loading="starting"
-            :disabled="!isConfigured"
+            :disabled="!isConfigured || displayStatus.running"
             @click="startBackup"
           >
             Jetzt sichern
           </v-btn>
         </div>
-        <v-alert v-if="!status.running && lastRun?.status === 'failed'" type="error" variant="tonal" density="compact" class="mt-4">
+        <v-alert v-if="!displayStatus.running && lastRun?.status === 'failed'" type="error" variant="tonal" density="compact" class="mt-4">
           {{ lastRun.error }}
+        </v-alert>
+        <v-alert
+          v-if="!displayStatus.running && lastRestore"
+          :type="lastRestore.error ? 'error' : 'success'"
+          variant="tonal"
+          density="compact"
+          class="mt-4"
+        >
+          <template v-if="lastRestore.error">
+            Wiederherstellung von {{ lastRestore.source }} fehlgeschlagen: {{ lastRestore.error }}
+          </template>
+          <template v-else>
+            {{ lastRestore.source }} wurde am {{ formatDate(lastRestore.finished_at) }} wiederhergestellt.
+          </template>
         </v-alert>
       </v-card>
 
@@ -496,8 +643,48 @@ onBeforeUnmount(stopPolling)
                 :title="fileName(b.key)"
                 :subtitle="`${formatDate(b.last_modified)} · ${formatBytes(b.size)}`"
                 class="px-0"
-              />
+              >
+                <template #append>
+                  <v-btn
+                    v-tooltip="'Wiederherstellen'"
+                    icon="mdi-backup-restore"
+                    variant="text"
+                    size="small"
+                    color="on-surface-variant"
+                    :disabled="displayStatus.running"
+                    aria-label="Wiederherstellen"
+                    @click="openRestore({ kind: 'remote', key: b.key })"
+                  />
+                </template>
+              </v-list-item>
             </v-list>
+          </v-card>
+
+          <!-- Restore from file -->
+          <v-card class="pa-4">
+            <v-card-title class="px-0 pt-0">Aus Datei wiederherstellen</v-card-title>
+            <v-card-subtitle class="px-0 mb-4 whitespace-normal">
+              Ein heruntergeladenes Backup (.tar.gz) hochladen und einspielen.
+            </v-card-subtitle>
+            <v-file-input
+              v-model="restoreFile"
+              label="Backup-Datei"
+              accept=".tar.gz,.tgz,application/gzip"
+              prepend-icon=""
+              prepend-inner-icon="mdi-zip-box-outline"
+              :disabled="displayStatus.running"
+              show-size
+            />
+            <div class="d-flex justify-end">
+              <v-btn
+                variant="outlined"
+                prepend-icon="mdi-backup-restore"
+                :disabled="!restoreFile || displayStatus.running"
+                @click="restoreFile && openRestore({ kind: 'file', file: restoreFile })"
+              >
+                Wiederherstellen
+              </v-btn>
+            </div>
           </v-card>
 
           <!-- History -->
@@ -523,5 +710,40 @@ onBeforeUnmount(stopPolling)
         </v-col>
       </v-row>
     </template>
+
+    <v-dialog :model-value="!!restoreTarget" max-width="480" @update:model-value="restoreTarget = null">
+      <v-card v-if="restoreTarget">
+        <v-card-title class="d-flex align-center ga-2">
+          <v-icon color="error">mdi-alert</v-icon>
+          Backup wiederherstellen?
+        </v-card-title>
+        <v-card-text>
+          <p class="mb-3">
+            <strong>
+              {{ restoreTarget.kind === 'remote' ? fileName(restoreTarget.key) : restoreTarget.file.name }}
+            </strong>
+            wird eingespielt. Alle aktuellen Daten (Mitglieder, Events, Tastings, Bilder, …) werden durch den
+            Stand des Backups ersetzt. Änderungen seit dem Backup gehen verloren.
+          </p>
+          <p class="mb-3 text-medium-emphasis">
+            Tipp: Vorher mit „Jetzt sichern“ ein aktuelles Backup erstellen. Backup-Einstellungen und Verlauf
+            bleiben erhalten.
+          </p>
+          <v-checkbox
+            v-model="restoreConfirmed"
+            label="Ich verstehe, dass die aktuellen Daten überschrieben werden"
+            color="error"
+            hide-details
+          />
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn @click="restoreTarget = null">Abbrechen</v-btn>
+          <v-btn color="error" variant="flat" :disabled="!restoreConfirmed" @click="startRestore">
+            Wiederherstellen
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>

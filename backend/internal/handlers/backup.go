@@ -4,8 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
+	"mime/multipart"
 	"net/http"
+	"os"
+	"path"
 	"strings"
 	"time"
 
@@ -201,4 +205,96 @@ func (h *Handler) ListRemoteBackups(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	json.NewEncoder(w).Encode(backups)
+}
+
+// RestoreRemoteBackup starts restoring a backup from the bucket.
+func (h *Handler) RestoreRemoteBackup(w http.ResponseWriter, r *http.Request) {
+	if !requireAdmin(w, r) {
+		return
+	}
+	var req struct {
+		Key string `json:"key"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Key == "" {
+		writeJSONError(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+	if err := h.backup.StartRestoreFromRemote(req.Key); err != nil {
+		writeRestoreStartError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusAccepted)
+	json.NewEncoder(w).Encode(h.backup.Status())
+}
+
+// RestoreUploadedBackup receives a backup archive (multipart field "file")
+// and starts restoring it. The file is streamed to disk, not held in memory.
+func (h *Handler) RestoreUploadedBackup(w http.ResponseWriter, r *http.Request) {
+	if !requireAdmin(w, r) {
+		return
+	}
+	if h.backup.Status().Running {
+		writeJSONError(w, backup.ErrAlreadyRunning.Error(), http.StatusConflict)
+		return
+	}
+
+	mr, err := r.MultipartReader()
+	if err != nil {
+		writeJSONError(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+	var part *multipart.Part
+	for {
+		p, err := mr.NextPart()
+		if err != nil {
+			writeJSONError(w, "Keine Datei hochgeladen", http.StatusBadRequest)
+			return
+		}
+		if p.FormName() == "file" {
+			part = p
+			break
+		}
+	}
+	name := path.Base(part.FileName())
+	if !strings.HasSuffix(name, ".tar.gz") && !strings.HasSuffix(name, ".tgz") {
+		writeJSONError(w, "Bitte eine .tar.gz-Datei hochladen", http.StatusBadRequest)
+		return
+	}
+
+	tmp, err := os.CreateTemp("", "grillomillo-upload-*.tar.gz")
+	if err != nil {
+		writeJSONError(w, "Upload fehlgeschlagen", http.StatusInternalServerError)
+		return
+	}
+	_, err = io.Copy(tmp, part)
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		os.Remove(tmp.Name())
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeJSONError(w, "Datei ist zu groß", http.StatusRequestEntityTooLarge)
+			return
+		}
+		log.Printf("ERROR receiving backup upload: %v", err)
+		writeJSONError(w, "Upload fehlgeschlagen", http.StatusBadRequest)
+		return
+	}
+
+	if err := h.backup.StartRestoreFromFile(tmp.Name(), name); err != nil {
+		writeRestoreStartError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusAccepted)
+	json.NewEncoder(w).Encode(h.backup.Status())
+}
+
+func writeRestoreStartError(w http.ResponseWriter, err error) {
+	if errors.Is(err, backup.ErrAlreadyRunning) {
+		writeJSONError(w, err.Error(), http.StatusConflict)
+		return
+	}
+	log.Printf("ERROR starting restore: %v", err)
+	writeJSONError(w, "Wiederherstellung konnte nicht gestartet werden: "+err.Error(), http.StatusBadRequest)
 }

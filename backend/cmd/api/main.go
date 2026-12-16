@@ -117,6 +117,8 @@ func main() {
 	mux.Handle("POST /api/admin/backup/run", protected(http.HandlerFunc(h.StartBackup)))
 	mux.Handle("GET /api/admin/backup/status", protected(http.HandlerFunc(h.GetBackupStatus)))
 	mux.Handle("GET /api/admin/backup/remote", protected(http.HandlerFunc(h.ListRemoteBackups)))
+	mux.Handle("POST /api/admin/backup/restore", protected(http.HandlerFunc(h.RestoreRemoteBackup)))
+	mux.Handle("POST "+middleware.RestoreUploadPath, protected(http.HandlerFunc(h.RestoreUploadedBackup)))
 
 	port := os.Getenv("PORT")
 	if port == "" {
