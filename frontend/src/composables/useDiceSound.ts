@@ -28,29 +28,37 @@ export function useDiceSound() {
   function clack(delay = 0, volume = 1) {
     if (!ctx || !noise || ctx.state !== 'running') return
     const t = ctx.currentTime + delay
-    const length = random(0.03, 0.07)
+    const length = random(0.025, 0.05)
+
+    // The leather swallows the highs: everything goes through a low-pass.
+    const muffle = ctx.createBiquadFilter()
+    muffle.type = 'lowpass'
+    muffle.frequency.value = random(1400, 2000)
+    muffle.Q.value = 0.5
+    muffle.connect(ctx.destination)
 
     const out = ctx.createGain()
     out.gain.setValueAtTime(0.0001, t)
-    out.gain.exponentialRampToValueAtTime(random(0.4, 0.9) * volume, t + 0.002)
+    // Slightly slower attack than a hard surface: a soft thud, not a snap.
+    out.gain.exponentialRampToValueAtTime(random(0.6, 1.1) * volume, t + 0.004)
     out.gain.exponentialRampToValueAtTime(0.0001, t + length)
-    out.connect(ctx.destination)
+    out.connect(muffle)
 
-    // Body of the hit: band-passed noise, muffled a bit by the leather.
+    // Body of the hit: band-passed noise. Low Q, so nothing rings like a hollow shell.
     const src = ctx.createBufferSource()
     src.buffer = noise
     const filter = ctx.createBiquadFilter()
     filter.type = 'bandpass'
-    filter.frequency.value = random(1200, 3200)
-    filter.Q.value = random(3, 8)
+    filter.frequency.value = random(500, 1300)
+    filter.Q.value = random(0.8, 1.6)
     src.connect(filter).connect(out)
     src.start(t, random(0, 0.03), length)
 
-    // Short tone for the hard "click" of the die's edge.
+    // A faint tone for the die's edge, kept low and quiet.
     const osc = ctx.createOscillator()
-    osc.frequency.value = random(1800, 3400)
+    osc.frequency.value = random(700, 1400)
     const oscGain = ctx.createGain()
-    oscGain.gain.value = 0.15
+    oscGain.gain.value = 0.04
     osc.connect(oscGain).connect(out)
     osc.start(t)
     osc.stop(t + length)

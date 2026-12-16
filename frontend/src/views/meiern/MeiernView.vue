@@ -139,6 +139,15 @@ async function startGame() {
         class="relative h-72 w-64 mt-36 cursor-pointer select-none [-webkit-tap-highlight-color:transparent]"
         @click="toggleCup"
       >
+        <!-- Cup shadow: stays on the table, spreads and fades as the cup is lifted. -->
+        <div
+          :class="[
+            'absolute bottom-1 inset-x-2 h-5 rounded-[50%] bg-black transition-[scale,opacity,filter] duration-300',
+            lifted ? 'scale-125 opacity-10 blur-lg' : 'opacity-25 blur-[2px]',
+            rolling ? 'animate-wiggle-shadow' : '',
+          ]"
+        />
+
         <!-- Not rendered while the cup is down, so nothing shows through while it wiggles. -->
         <div v-if="diceVisible" class="absolute bottom-4 inset-x-0 d-flex justify-center ga-2">
           <v-icon

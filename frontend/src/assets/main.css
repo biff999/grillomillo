@@ -20,9 +20,16 @@
 /* Custom animations, used as `animate-*` utilities. */
 @theme {
   --animate-wiggle: wiggle 0.25s ease-in-out infinite;
+  /* Same rhythm as wiggle, for the cup's shadow sliding along the table. */
+  --animate-wiggle-shadow: wiggle-shadow 0.25s ease-in-out infinite;
 
   @keyframes wiggle {
     0%, 100% { transform: rotate(-6deg); }
     50% { transform: rotate(6deg); }
+  }
+
+  @keyframes wiggle-shadow {
+    0%, 100% { transform: translateX(-8px); }
+    50% { transform: translateX(8px); }
   }
 }

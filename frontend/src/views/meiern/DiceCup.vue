@@ -1,4 +1,5 @@
-<!-- Leather dice cup, upside down on the table. Illustration colors are fixed, not theme colors. -->
+<!-- Leather dice cup, upside down on the table. Illustration colors are fixed, not theme colors.
+     Its shadow lives in MeiernView, since it stays on the table when the cup moves. -->
 <template>
   <svg viewBox="0 0 200 220" class="w-full h-full overflow-visible" aria-label="Würfelbecher">
     <defs>
@@ -16,9 +17,6 @@
         <stop offset="1" stop-color="#25140a" />
       </linearGradient>
     </defs>
-
-    <!-- Shadow on the table -->
-    <ellipse cx="100" cy="212" rx="94" ry="8" fill="black" opacity="0.25" />
 
     <!-- Body -->
     <path d="M40 20 L12 200 Q100 218 188 200 L160 20 Z" fill="url(#dice-cup-leather)" />
