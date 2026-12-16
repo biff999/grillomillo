@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
 import { useSnackbar } from '@/composables/useSnackbar'
+import { usePolling } from '@/composables/usePolling'
 import type { TastingDetail, Vote, Item } from './types'
 import MyRatings from './MyRatings.vue'
 import ItemsTable from './ItemsTable.vue'
@@ -103,85 +104,121 @@ function toggleParticipant(userId: number) {
   }
 }
 
+async function fetchTasting(): Promise<TastingDetail> {
+  const { data } = await api.get(`/tastings/${tastingId}`, {
+    headers: { Authorization: `Bearer ${auth.token}` },
+  })
+  return data
+}
+
+function applyTasting(data: TastingDetail) {
+  tasting.value = data
+  for (const item of data.items ?? []) {
+    const myVote = item.votes?.find((v: Vote) => v.user_id === auth.user?.id)
+    if (myVote) myVotes.value[item.id] = myVote.score
+  }
+}
+
+// Write requests in flight. Polling pauses while any are running, and a poll
+// that started before a write is discarded so it can't undo optimistic state.
+let pendingWrites = 0
+let writeSeq = 0
+
+const polling = usePolling(
+  async () => {
+    const seq = writeSeq
+    const data = await fetchTasting()
+    if (pendingWrites === 0 && seq === writeSeq) applyTasting(data)
+  },
+  {
+    errorMessage: 'Tasting konnte nicht aktualisiert werden.',
+    skip: () => pendingWrites > 0,
+  },
+)
+
 async function loadTasting() {
-  loading.value = true
   try {
-    const { data } = await api.get(`/tastings/${tastingId}`, {
-      headers: { Authorization: `Bearer ${auth.token}` },
-    })
-    tasting.value = data
-    if (data.items) {
-      for (const item of data.items) {
-        if (!item.votes) continue
-        const myVote = item.votes.find((v: Vote) => v.user_id === auth.user?.id)
-        if (myVote) {
-          myVotes.value[item.id] = myVote.score
-        }
-      }
-    }
+    applyTasting(await fetchTasting())
+    polling.start()
   } catch {
-    // On the first load there is nothing to show, so the error replaces the page.
-    if (tasting.value) snackbar.error('Tasting konnte nicht geladen werden.')
-    else loadError.value = 'Tasting konnte nicht geladen werden.'
+    loadError.value = 'Tasting konnte nicht geladen werden.'
   } finally {
     loading.value = false
   }
 }
 
+/**
+ * Runs a write request, then reloads the tasting. With several writes in
+ * flight, only the last one to finish reloads, so earlier reloads can't
+ * overwrite the optimistic state of later writes.
+ */
+async function write(request: () => Promise<unknown>, errorMessage: string): Promise<boolean> {
+  pendingWrites++
+  writeSeq++
+  let ok = true
+  try {
+    await request()
+  } catch {
+    ok = false
+    snackbar.error(errorMessage)
+  }
+  try {
+    if (pendingWrites === 1) applyTasting(await fetchTasting())
+  } catch {
+    snackbar.error('Tasting konnte nicht geladen werden.')
+  } finally {
+    pendingWrites--
+  }
+  return ok
+}
+
 async function addItem() {
   if (!newItemName.value.trim()) return
   addingItem.value = true
-  try {
-    const price = newItemPrice.value ? parseFloat(newItemPrice.value) : undefined
-    await api.post(
+  const price = newItemPrice.value ? parseFloat(newItemPrice.value) : undefined
+  const ok = await write(
+    () => api.post(
       `/tastings/${tastingId}/items`,
       { name: newItemName.value.trim(), price: price || null },
       { headers: { Authorization: `Bearer ${auth.token}` } },
-    )
+    ),
+    'Artikel konnte nicht hinzugefügt werden.',
+  )
+  if (ok) {
     newItemName.value = ''
     newItemPrice.value = ''
-    await loadTasting()
-  } catch {
-    snackbar.error('Artikel konnte nicht hinzugefügt werden.')
-  } finally {
-    addingItem.value = false
   }
+  addingItem.value = false
 }
 
-async function removeItem(itemId: number) {
-  try {
-    await api.delete(`/tastings/${tastingId}/items/${itemId}`, {
+function removeItem(itemId: number) {
+  return write(
+    () => api.delete(`/tastings/${tastingId}/items/${itemId}`, {
       headers: { Authorization: `Bearer ${auth.token}` },
-    })
-    await loadTasting()
-  } catch {
-    snackbar.error('Artikel konnte nicht entfernt werden.')
-  }
+    }),
+    'Artikel konnte nicht entfernt werden.',
+  )
 }
 
-async function joinTasting() {
-  try {
-    await api.post(`/tastings/${tastingId}/join`, {}, {
+function joinTasting() {
+  return write(
+    () => api.post(`/tastings/${tastingId}/join`, {}, {
       headers: { Authorization: `Bearer ${auth.token}` },
-    })
-    await loadTasting()
-  } catch {
-    snackbar.error('Beitritt fehlgeschlagen.')
-  }
+    }),
+    'Beitritt fehlgeschlagen.',
+  )
 }
 
-async function rateItem(itemId: number, score: number) {
+function rateItem(itemId: number, score: number) {
   myVotes.value[itemId] = score
-  try {
-    await api.put(`/tastings/${tastingId}/votes`, {
+  return write(
+    () => api.put(`/tastings/${tastingId}/votes`, {
       votes: [{ item_id: itemId, score }],
     }, {
       headers: { Authorization: `Bearer ${auth.token}` },
-    })
-    await loadTasting()
-  } catch {
-    snackbar.error('Bewertung konnte nicht gespeichert werden.')
-  }
+    }),
+    'Bewertung konnte nicht gespeichert werden.',
+  )
 }
 
 function formatDate(dateStr: string) {

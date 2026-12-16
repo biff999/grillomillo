@@ -14,12 +14,20 @@ const tastings = ref<TastingEntry[]>([])
 const showForm = ref(false)
 const formName = ref('')
 const saving = ref(false)
+const reloading = ref(false)
 
 async function loadTastings() {
-  const { data } = await api.get('/tastings', {
-    headers: { Authorization: `Bearer ${auth.token}` },
-  })
-  tastings.value = data || []
+  reloading.value = true
+  try {
+    const { data } = await api.get('/tastings', {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    })
+    tastings.value = data || []
+  } catch {
+    snackbar.error('Tastings konnten nicht geladen werden.')
+  } finally {
+    reloading.value = false
+  }
 }
 
 async function createTasting() {
@@ -56,9 +64,18 @@ onMounted(loadTastings)
   <div>
     <div class="d-flex justify-space-between align-center mb-4 flex-wrap ga-2">
       <h2 class="text-h5 font-weight-bold">Tastings</h2>
-      <v-btn color="primary" prepend-icon="mdi-plus" @click="showForm = !showForm">
-        {{ showForm ? 'Abbrechen' : 'Neues Tasting' }}
-      </v-btn>
+      <div class="d-flex align-center ga-2">
+        <v-btn
+          icon="mdi-refresh"
+          variant="text"
+          aria-label="Neu laden"
+          :loading="reloading"
+          @click="loadTastings"
+        />
+        <v-btn color="primary" prepend-icon="mdi-plus" @click="showForm = !showForm">
+          {{ showForm ? 'Abbrechen' : 'Neues Tasting' }}
+        </v-btn>
+      </div>
     </div>
 
     <v-card v-if="showForm" class="mb-6 pa-4">
