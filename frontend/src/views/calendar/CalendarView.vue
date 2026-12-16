@@ -44,8 +44,18 @@ const answeredEvents = computed(() =>
   ),
 )
 
+const thirtyDaysAgo = computed(() => {
+  const d = new Date(today.value)
+  d.setDate(d.getDate() - 30)
+  return d
+})
+
 const pastEvents = computed(() =>
-  events.value.filter((e) => new Date(e.date) < today.value),
+  events.value.filter((e) => {
+    const date = new Date(e.date)
+    if (date >= today.value) return false
+    return !e.birthday_user_id || date >= thirtyDaysAgo.value
+  }),
 )
 
 async function loadEvents() {

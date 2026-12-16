@@ -55,6 +55,7 @@ func ListEvents(db *sql.DB) ([]models.EventDetail, error) {
 		SELECT e.id, e.title, e.date, e.description, e.location, e.created_by, e.created_at, e.birthday_user_id, u.name
 		FROM events e
 		JOIN users u ON u.id = e.created_by
+		WHERE e.date >= NOW() - INTERVAL '365 days'
 		ORDER BY e.date ASC`)
 	if err != nil {
 		return nil, err
