@@ -88,6 +88,7 @@ func main() {
 	mux.Handle("POST /api/auth/invite", protected(http.HandlerFunc(h.InviteUser)))
 	mux.Handle("GET /api/members", protected(http.HandlerFunc(h.ListMembers)))
 	mux.Handle("PUT /api/members/{id}/role", protected(http.HandlerFunc(h.UpdateMemberRole)))
+	mux.Handle("DELETE /api/members/{id}", protected(http.HandlerFunc(h.DeleteMember)))
 	mux.Handle("GET /api/galleries", protected(http.HandlerFunc(h.ListGalleries)))
 	mux.Handle("POST /api/galleries", protected(http.HandlerFunc(h.CreateGallery)))
 	mux.Handle("POST /api/galleries/fetch-metadata", protected(http.HandlerFunc(h.FetchGalleryMetadata)))

@@ -73,6 +73,10 @@ function statusColor(r: { status: string }) {
   return r.status === 'accepted' ? 'success' : r.status === 'maybe' ? 'warning' : 'error'
 }
 
+function mapsUrl(location: string) {
+  return `https://maps.google.com/?q=${encodeURIComponent(location)}`
+}
+
 async function downloadIcal() {
   const { data } = await api.get(`/events/${props.event.id}/ical`, {
     headers: { Authorization: `Bearer ${auth.token}` },
@@ -143,7 +147,9 @@ async function downloadIcal() {
         {{ event.title }}
       </v-card-title>
       <v-card-subtitle class="text-wrap">
-        {{ formatDate(event.date) }}
+        <span>
+          <v-icon size="x-small" class="mr-1">mdi-clock</v-icon>{{ formatDate(event.date) }}
+        </span>
         <span v-if="!isBirthday && formatTime(event.date)"> · {{ formatTime(event.date) }} Uhr</span>
         <br v-if="event.location" />
         <span v-if="event.location">
@@ -198,9 +204,6 @@ async function downloadIcal() {
           </div>
 
           <div v-if="event.description" class="text-body-1 mb-3 whitespace-pre-line">{{ event.description }}</div>
-          <div v-if="event.location" class="text-body-2 text-medium-emphasis mb-3">
-            <v-icon size="small" class="mr-1">mdi-map-marker</v-icon>{{ event.location }}
-          </div>
 
           <template v-if="!past && !isBirthday">
             <!-- RSVP buttons -->
@@ -236,9 +239,21 @@ async function downloadIcal() {
           </template>
 
           <!-- Actions -->
-          <div class="d-flex ga-2">
+          <div class="d-flex flex-wrap ga-2">
             <v-btn size="small" variant="text" prepend-icon="mdi-calendar-export" @click.stop="downloadIcal">
               Zum Kalender hinzufügen
+            </v-btn>
+            <v-btn
+              v-if="event.location"
+              size="small"
+              variant="text"
+              prepend-icon="mdi-map-marker-path"
+              :href="mapsUrl(event.location)"
+              target="_blank"
+              rel="noopener noreferrer"
+              @click.stop
+            >
+              Routenplaner
             </v-btn>
             <template v-if="!past && canEdit()">
               <v-btn size="small" variant="text" prepend-icon="mdi-pencil" @click.stop="emit('edit')">

@@ -3,6 +3,7 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -557,6 +558,40 @@ func (h *Handler) UpdateMemberRole(w http.ResponseWriter, r *http.Request) {
 	}
 
 	json.NewEncoder(w).Encode(user)
+}
+
+func (h *Handler) DeleteMember(w http.ResponseWriter, r *http.Request) {
+	claims := r.Context().Value(middleware.UserClaimsKey).(*auth.Claims)
+	if claims.Role != string(models.RoleAdmin) {
+		http.Error(w, `{"error":"admin only"}`, http.StatusForbidden)
+		return
+	}
+
+	idStr := r.PathValue("id")
+	var id int
+	if _, err := fmt.Sscanf(idStr, "%d", &id); err != nil {
+		http.Error(w, `{"error":"invalid id"}`, http.StatusBadRequest)
+		return
+	}
+
+	if id == claims.UserID {
+		http.Error(w, `{"error":"Du kannst dich nicht selbst löschen"}`, http.StatusBadRequest)
+		return
+	}
+
+	avatarFile, err := db.DeleteUser(h.db, id, claims.UserID)
+	if errors.Is(err, sql.ErrNoRows) {
+		http.Error(w, `{"error":"user not found"}`, http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR deleting user %d: %v", id, err)
+		http.Error(w, `{"error":"internal error"}`, http.StatusInternalServerError)
+		return
+	}
+	h.deleteAvatarFile(avatarFile)
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) DeleteGallery(w http.ResponseWriter, r *http.Request) {

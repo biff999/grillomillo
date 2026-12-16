@@ -116,3 +116,45 @@ func CreateUser(db *sql.DB, email, passwordHash, name string, role models.Role) 
 		email, passwordHash, name, role,
 	))
 }
+
+// DeleteUser removes a user. Events and tastings they created are handed over
+// to newOwnerID so the shared history stays intact; their RSVPs, votes and
+// tasting participations are removed. Returns the user's avatar file name so
+// the caller can delete the file, or sql.ErrNoRows if the user does not exist.
+func DeleteUser(db *sql.DB, id, newOwnerID int) (avatar *string, err error) {
+	tx, err := db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	var email string
+	if err := tx.QueryRow("SELECT email, avatar FROM users WHERE id = $1 FOR UPDATE", id).Scan(&email, &avatar); err != nil {
+		return nil, err
+	}
+
+	stmts := []struct {
+		query string
+		args  []any
+	}{
+		{"UPDATE events SET created_by = $1 WHERE created_by = $2", []any{newOwnerID, id}},
+		{"UPDATE tastings SET created_by = $1 WHERE created_by = $2", []any{newOwnerID, id}},
+		{"UPDATE rules SET updated_by = NULL WHERE updated_by = $1", []any{id}},
+		{"DELETE FROM event_responses WHERE user_id = $1", []any{id}},
+		{"DELETE FROM tasting_votes WHERE user_id = $1", []any{id}},
+		{"DELETE FROM tasting_participants WHERE user_id = $1", []any{id}},
+		{"DELETE FROM password_resets WHERE email = $1", []any{email}},
+		// notification_preferences and birthday events cascade
+		{"DELETE FROM users WHERE id = $1", []any{id}},
+	}
+	for _, s := range stmts {
+		if _, err := tx.Exec(s.query, s.args...); err != nil {
+			return nil, err
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return avatar, nil
+}

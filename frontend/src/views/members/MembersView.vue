@@ -73,6 +73,19 @@ async function changeRole(member: Member, newRole: string) {
   }
 }
 
+async function deleteMember(member: Member) {
+  if (!confirm(`${member.name || member.email} wirklich löschen? Das kann nicht rückgängig gemacht werden.`)) return
+  try {
+    await api.delete(`/members/${member.id}`, {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    })
+    members.value = members.value.filter((m) => m.id !== member.id)
+    snackbar.success('Mitglied gelöscht')
+  } catch (err: any) {
+    snackbar.error(err.response?.data?.error || 'Mitglied konnte nicht gelöscht werden')
+  }
+}
+
 function roleColor(role: string) {
   if (role === 'admin') return 'primary'
   if (role === 'scribbler') return 'secondary'
@@ -121,6 +134,16 @@ onMounted(fetchMembers)
             <div class="text-subtitle-1 font-weight-medium">{{ member.name }}</div>
             <div class="text-body-2 text-medium-emphasis text-truncate">{{ member.email }}</div>
           </div>
+          <v-spacer />
+          <v-btn
+            v-if="auth.isAdmin && member.id !== auth.user?.id"
+            icon="mdi-delete"
+            variant="text"
+            color="error"
+            size="small"
+            aria-label="Mitglied löschen"
+            @click="deleteMember(member)"
+          />
         </div>
         <div class="d-flex justify-space-between align-center mt-2">
           <v-select
@@ -151,6 +174,7 @@ onMounted(fetchMembers)
           <th>E-Mail</th>
           <th>Rolle</th>
           <th>Beigetreten</th>
+          <th v-if="auth.isAdmin"></th>
         </tr>
       </thead>
       <tbody>
@@ -178,6 +202,17 @@ onMounted(fetchMembers)
             </v-chip>
           </td>
           <td>{{ new Date(member.created_at).toLocaleDateString('de-DE') }}</td>
+          <td v-if="auth.isAdmin" class="text-right">
+            <v-btn
+              v-if="member.id !== auth.user?.id"
+              icon="mdi-delete"
+              variant="text"
+              color="error"
+              size="small"
+              aria-label="Mitglied löschen"
+              @click="deleteMember(member)"
+            />
+          </td>
         </tr>
       </tbody>
     </v-table>
