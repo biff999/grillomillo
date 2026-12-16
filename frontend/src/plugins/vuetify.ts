@@ -2,6 +2,7 @@ import 'vuetify/styles'
 import '@mdi/font/css/materialdesignicons.css'
 import { createVuetify } from 'vuetify'
 import { md3 } from 'vuetify/blueprints'
+import { de } from 'vuetify/locale'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 
@@ -15,6 +16,10 @@ export default createVuetify({
   blueprint: md3,
   components,
   directives,
+  locale: {
+    locale: 'de',
+    messages: { de },
+  },
   theme: {
     defaultTheme: getInitialTheme(),
     themes: {

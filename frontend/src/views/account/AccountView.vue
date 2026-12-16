@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
 
@@ -7,6 +7,20 @@ const auth = useAuthStore()
 
 const name = ref('')
 const birthday = ref('')
+
+// The API uses 'YYYY-MM-DD'; the date input works with Date objects in local time.
+const birthdayDate = computed<Date | null>({
+  get: () => {
+    if (!birthday.value) return null
+    const [y, m, d] = birthday.value.split('-').map(Number)
+    return new Date(y!, m! - 1, d!)
+  },
+  set: (date) => {
+    birthday.value = date
+      ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+      : ''
+  },
+})
 const saving = ref(false)
 const success = ref(false)
 const error = ref('')
@@ -16,11 +30,19 @@ const prefsLoading = ref(true)
 const prefsSaving = ref(false)
 const prefsSuccess = ref(false)
 
+// On a page reload the user is fetched asynchronously, so fill the form once it arrives.
+watch(
+  () => auth.user,
+  (user) => {
+    if (user) {
+      name.value = user.name
+      birthday.value = user.birthday || ''
+    }
+  },
+  { immediate: true },
+)
+
 onMounted(async () => {
-  if (auth.user) {
-    name.value = auth.user.name
-    birthday.value = auth.user.birthday || ''
-  }
   try {
     const { data } = await api.get('/notifications/preferences', {
       headers: { Authorization: `Bearer ${auth.token}` },
@@ -91,11 +113,13 @@ async function savePrefs() {
           required
           class="mb-1"
         />
-        <v-text-field
-          v-model="birthday"
+        <v-date-input
+          v-model="birthdayDate"
           label="Geburtstag"
-          type="date"
+          prepend-icon=""
           prepend-inner-icon="mdi-cake-variant-outline"
+          append-inner-icon="$calendar"
+          density="comfortable"
           clearable
           class="mb-1"
         />
