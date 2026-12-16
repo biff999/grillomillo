@@ -107,7 +107,7 @@ func GetEvent(db *sql.DB, id int) (*models.EventDetail, error) {
 
 func getEventResponses(db *sql.DB, eventID int) ([]models.EventResponse, error) {
 	rows, err := db.Query(`
-		SELECT er.event_id, er.user_id, u.name, er.status
+		SELECT er.event_id, er.user_id, u.name, u.avatar, er.status
 		FROM event_responses er
 		JOIN users u ON u.id = er.user_id
 		WHERE er.event_id = $1
@@ -120,7 +120,7 @@ func getEventResponses(db *sql.DB, eventID int) ([]models.EventResponse, error) 
 	var responses []models.EventResponse
 	for rows.Next() {
 		var r models.EventResponse
-		if err := rows.Scan(&r.EventID, &r.UserID, &r.UserName, &r.Status); err != nil {
+		if err := rows.Scan(&r.EventID, &r.UserID, &r.UserName, &r.UserAvatar, &r.Status); err != nil {
 			return nil, err
 		}
 		responses = append(responses, r)

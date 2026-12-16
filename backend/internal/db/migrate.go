@@ -93,6 +93,9 @@ func Migrate(db *sql.DB) error {
 
 		ALTER TABLE users ADD COLUMN IF NOT EXISTS birthday DATE;
 
+		-- File name of the profile picture in DATA_DIR/avatars (NULL = none)
+		ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT;
+
 		CREATE TABLE IF NOT EXISTS notification_preferences (
 			user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
 			event_reminders BOOLEAN NOT NULL DEFAULT TRUE,

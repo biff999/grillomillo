@@ -34,6 +34,15 @@ export default defineConfig({
         navigateFallback: '/index.html',
         runtimeCaching: [
           {
+            // Avatar files never change (a new upload gets a new name).
+            urlPattern: /\/api\/avatars\//,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'avatar-cache',
+              expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 * 365 },
+            },
+          },
+          {
             urlPattern: /\/api\//,
             handler: 'NetworkFirst',
             options: {

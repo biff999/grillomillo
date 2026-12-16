@@ -71,6 +71,7 @@ func main() {
 
 	// Serve cached thumbnails
 	mux.Handle("GET /api/thumbnails/", http.StripPrefix("/api/thumbnails/", http.FileServer(http.Dir(dataDir+"/thumbnails"))))
+	mux.HandleFunc("GET /api/avatars/{name}", h.ServeAvatar)
 
 	// Public routes
 	mux.HandleFunc("POST /api/auth/login", h.Login)
@@ -82,6 +83,8 @@ func main() {
 	protected := middleware.Auth(tokenService)
 	mux.Handle("GET /api/auth/me", protected(http.HandlerFunc(h.Me)))
 	mux.Handle("PUT /api/auth/me", protected(http.HandlerFunc(h.UpdateMe)))
+	mux.Handle("POST /api/auth/me/avatar", protected(http.HandlerFunc(h.UploadAvatar)))
+	mux.Handle("DELETE /api/auth/me/avatar", protected(http.HandlerFunc(h.DeleteAvatar)))
 	mux.Handle("POST /api/auth/invite", protected(http.HandlerFunc(h.InviteUser)))
 	mux.Handle("GET /api/members", protected(http.HandlerFunc(h.ListMembers)))
 	mux.Handle("PUT /api/members/{id}/role", protected(http.HandlerFunc(h.UpdateMemberRole)))

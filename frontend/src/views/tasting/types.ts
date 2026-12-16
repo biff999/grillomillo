@@ -1,6 +1,7 @@
 export interface Vote {
   user_id: number
   user_name: string
+  user_avatar: string | null
   score: number
 }
 
@@ -18,6 +19,7 @@ export interface Participant {
   tasting_id: number
   user_id: number
   user_name: string
+  user_avatar: string | null
   joined_at: string
 }
 

@@ -2,12 +2,13 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from '@/api'
 
-interface User {
+export interface User {
   id: number
   email: string
   name: string
   role: string
   birthday?: string
+  avatar: string | null
 }
 
 export const useAuthStore = defineStore('auth', () => {

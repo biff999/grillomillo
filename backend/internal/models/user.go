@@ -5,8 +5,8 @@ import "time"
 type Role string
 
 const (
-	RoleAdmin    Role = "admin"
-	RoleMember   Role = "member"
+	RoleAdmin     Role = "admin"
+	RoleMember    Role = "member"
 	RoleScribbler Role = "scribbler"
 )
 
@@ -17,6 +17,7 @@ type User struct {
 	Name      string    `json:"name"`
 	Role      Role      `json:"role"`
 	Birthday  *string   `json:"birthday,omitempty"`
+	Avatar    *string   `json:"avatar"`
 	CreatedAt time.Time `json:"created_at"`
 }
 

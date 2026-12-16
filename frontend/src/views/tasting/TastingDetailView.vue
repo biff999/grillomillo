@@ -7,6 +7,7 @@ import { useSnackbar } from '@/composables/useSnackbar'
 import type { TastingDetail, Vote, Item } from './types'
 import MyRatings from './MyRatings.vue'
 import ItemsTable from './ItemsTable.vue'
+import UserAvatar from '@/components/UserAvatar.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -36,6 +37,7 @@ const isLocked = computed(() => tasting.value?.locked ?? false)
 interface ParticipantStat {
   user_id: number
   user_name: string
+  user_avatar: string | null
   total: number
   count: number
   votes: { item_name: string; score: number }[]
@@ -48,7 +50,7 @@ const participantStats = computed<ParticipantStat[]>(() => {
     if (!item.votes) continue
     for (const vote of item.votes) {
       if (!stats[vote.user_id]) {
-        stats[vote.user_id] = { user_id: vote.user_id, user_name: vote.user_name, total: 0, count: 0, votes: [] }
+        stats[vote.user_id] = { user_id: vote.user_id, user_name: vote.user_name, user_avatar: vote.user_avatar, total: 0, count: 0, votes: [] }
       }
       stats[vote.user_id]!.total += vote.score
       stats[vote.user_id]!.count++
@@ -221,6 +223,7 @@ onMounted(loadTasting)
       <!-- Participants as chips -->
       <div class="d-flex flex-wrap ga-1 mb-4">
         <v-chip v-for="p in tasting.participants" :key="p.user_id" size="small">
+          <UserAvatar :name="p.user_name" :avatar="p.user_avatar" :size="20" class="ml-n1 mr-2" />
           {{ p.user_name }}
         </v-chip>
       </div>
@@ -293,6 +296,9 @@ onMounted(loadTasting)
               <v-list density="compact">
                 <template v-for="ps in participantStats" :key="ps.user_id">
                   <v-list-item class="cursor-pointer" @click="toggleParticipant(ps.user_id)">
+                    <template #prepend>
+                      <UserAvatar :name="ps.user_name" :avatar="ps.user_avatar" :size="32" class="mr-3" />
+                    </template>
                     <v-list-item-title>{{ ps.user_name }}</v-list-item-title>
                     <v-list-item-subtitle>
                       {{ ps.total.toFixed(1) }} Punkte · {{ ps.count }} bewertet

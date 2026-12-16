@@ -2,6 +2,7 @@
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
 import type { EventDetail } from './types'
+import UserAvatar from '@/components/UserAvatar.vue'
 
 const props = defineProps<{
   event: EventDetail
@@ -189,8 +190,9 @@ async function downloadIcal() {
                 :color="statusColor(r)"
                 variant="tonal"
               >
-                <v-icon start size="x-small">{{ statusIcon(r) }}</v-icon>
+                <UserAvatar :name="r.user_name" :avatar="r.user_avatar" :size="20" class="ml-n1 mr-2" />
                 {{ r.user_name }}
+                <v-icon end size="x-small">{{ statusIcon(r) }}</v-icon>
               </v-chip>
             </div>
           </div>

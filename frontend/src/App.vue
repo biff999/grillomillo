@@ -1,75 +1,25 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
-import { useDisplay, useTheme } from 'vuetify'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { useDisplay } from 'vuetify'
 import { useAuthStore } from '@/stores/auth'
 import AppLogo from '@/components/AppLogo.vue'
 import AppSnackbar from '@/components/AppSnackbar.vue'
+import UserAvatar from '@/components/UserAvatar.vue'
+import { useThemeChoice } from '@/composables/useThemeChoice'
 
 const auth = useAuthStore()
-const router = useRouter()
 const { mdAndUp } = useDisplay()
-const theme = useTheme()
 const drawer = ref(true)
 
-type ThemeChoice = 'light' | 'dark' | 'system'
-const themeChoice = ref<ThemeChoice>((localStorage.getItem('theme') as ThemeChoice) || 'system')
-
-const systemDarkQuery = window.matchMedia('(prefers-color-scheme: dark)')
-
-function resolveTheme(choice: ThemeChoice): string {
-  if (choice === 'system') {
-    return systemDarkQuery.matches ? 'dark' : 'light'
-  }
-  return choice
-}
-
-function applyTheme() {
-  theme.global.name.value = resolveTheme(themeChoice.value)
-}
-
-function onSystemThemeChange() {
-  if (themeChoice.value === 'system') applyTheme()
-}
-
-function cycleTheme() {
-  const order: ThemeChoice[] = ['system', 'light', 'dark']
-  const idx = order.indexOf(themeChoice.value)
-  themeChoice.value = order[(idx + 1) % order.length]!
-  if (themeChoice.value === 'system') {
-    localStorage.removeItem('theme')
-  } else {
-    localStorage.setItem('theme', themeChoice.value)
-  }
-  applyTheme()
-}
-
-const themeIcon = computed(() => {
-  switch (themeChoice.value) {
-    case 'light': return 'mdi-white-balance-sunny'
-    case 'dark': return 'mdi-moon-waning-crescent'
-    default: return 'mdi-theme-light-dark'
-  }
-})
-
-const themeLabel = computed(() => {
-  switch (themeChoice.value) {
-    case 'light': return 'Hell'
-    case 'dark': return 'Dunkel'
-    default: return 'System'
-  }
-})
-
-systemDarkQuery.addEventListener('change', onSystemThemeChange)
+const { follow: followTheme } = useThemeChoice()
+let stopFollowingTheme: (() => void) | undefined
 
 onMounted(() => {
-  applyTheme()
+  stopFollowingTheme = followTheme()
   auth.fetchMe()
 })
 
-onBeforeUnmount(() => {
-  systemDarkQuery.removeEventListener('change', onSystemThemeChange)
-})
+onBeforeUnmount(() => stopFollowingTheme?.())
 
 const navItems = computed(() => {
   const items = [
@@ -82,7 +32,6 @@ const navItems = computed(() => {
     items.push({ title: 'Mitglieder', to: '/members', icon: 'mdi-account-group' })
     items.push({ title: 'Backups', to: '/backups', icon: 'mdi-cloud-upload' })
   }
-  items.push({ title: 'Konto', to: '/account', icon: 'mdi-account-cog' })
   return items
 })
 
@@ -92,10 +41,6 @@ function onNavClick() {
   }
 }
 
-function handleLogout() {
-  auth.logout()
-  router.push('/login')
-}
 </script>
 
 <template>
@@ -130,24 +75,13 @@ function handleLogout() {
         </v-list>
 
         <template #append>
-          <div class="pa-4 d-flex flex-column ga-2">
-            <v-btn
-              block
-              variant="text"
-              :prepend-icon="themeIcon"
-              @click="cycleTheme"
-            >
-              {{ themeLabel }}
-            </v-btn>
-            <v-btn
-              block
-              variant="outlined"
-              prepend-icon="mdi-logout"
-              @click="handleLogout"
-            >
-              Abmelden
-            </v-btn>
-          </div>
+          <v-list v-if="auth.user" nav density="compact">
+            <v-list-item to="/account" :title="auth.user.name" :subtitle="auth.user.email" @click="onNavClick">
+              <template #prepend>
+                <UserAvatar :name="auth.user.name" :avatar="auth.user.avatar" :size="32" class="mr-3" />
+              </template>
+            </v-list-item>
+          </v-list>
         </template>
       </v-navigation-drawer>
     </template>

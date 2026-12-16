@@ -25,10 +25,11 @@ type TastingVote struct {
 }
 
 type TastingParticipant struct {
-	TastingID int       `json:"tasting_id"`
-	UserID    int       `json:"user_id"`
-	UserName  string    `json:"user_name"`
-	JoinedAt  time.Time `json:"joined_at"`
+	TastingID  int       `json:"tasting_id"`
+	UserID     int       `json:"user_id"`
+	UserName   string    `json:"user_name"`
+	UserAvatar *string   `json:"user_avatar"`
+	JoinedAt   time.Time `json:"joined_at"`
 }
 
 // TastingDetail is the full tasting with items, votes, participants and stats.
@@ -47,9 +48,10 @@ type TastingItemDetail struct {
 }
 
 type TastingVoteDetail struct {
-	UserID   int     `json:"user_id"`
-	UserName string  `json:"user_name"`
-	Score    float64 `json:"score"`
+	UserID     int     `json:"user_id"`
+	UserName   string  `json:"user_name"`
+	UserAvatar *string `json:"user_avatar"`
+	Score      float64 `json:"score"`
 }
 
 type TastingListEntry struct {

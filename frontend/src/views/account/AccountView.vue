@@ -1,11 +1,22 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
 import { useSnackbar } from '@/composables/useSnackbar'
+import UserAvatar from '@/components/UserAvatar.vue'
+import AvatarCropDialog from '@/components/AvatarCropDialog.vue'
+import { useThemeChoice } from '@/composables/useThemeChoice'
 
 const auth = useAuthStore()
 const snackbar = useSnackbar()
+const router = useRouter()
+const { choice: themeChoice, setChoice: setThemeChoice } = useThemeChoice()
+
+function logout() {
+  auth.logout()
+  router.push('/login')
+}
 
 const name = ref('')
 const birthday = ref('')
@@ -24,6 +35,56 @@ const birthdayDate = computed<Date | null>({
   },
 })
 const saving = ref(false)
+
+const fileInput = ref<HTMLInputElement | null>(null)
+const avatarBusy = ref(false)
+
+// The picked file; while set, the crop dialog is open.
+const cropFile = ref<File | null>(null)
+
+function onAvatarSelected(event: Event) {
+  const input = event.target as HTMLInputElement
+  cropFile.value = input.files?.[0] ?? null
+  input.value = '' // allow picking the same file again
+}
+
+function onCropError() {
+  cropFile.value = null
+  snackbar.error('Dieses Bildformat wird nicht unterstützt.')
+}
+
+async function uploadAvatar(blob: Blob) {
+  avatarBusy.value = true
+  try {
+    const form = new FormData()
+    form.append('avatar', blob, 'avatar.jpg')
+    const { data } = await api.post('/auth/me/avatar', form, {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    })
+    auth.user = data
+    cropFile.value = null
+    snackbar.success('Profilbild wurde geändert.')
+  } catch {
+    snackbar.error('Profilbild konnte nicht gespeichert werden.')
+  } finally {
+    avatarBusy.value = false
+  }
+}
+
+async function removeAvatar() {
+  avatarBusy.value = true
+  try {
+    const { data } = await api.delete('/auth/me/avatar', {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    })
+    auth.user = data
+    snackbar.success('Profilbild wurde entfernt.')
+  } catch {
+    snackbar.error('Profilbild konnte nicht entfernt werden.')
+  } finally {
+    avatarBusy.value = false
+  }
+}
 
 const prefs = ref({ event_reminders: true, birthday_reminders: true })
 const prefsLoading = ref(true)
@@ -93,6 +154,36 @@ async function savePrefs() {
 
     <v-card class="mb-4 pa-4">
       <v-card-title class="px-0 pt-0">Profil</v-card-title>
+      <div class="d-flex align-center ga-4 mb-4">
+        <UserAvatar :name="auth.user?.name ?? ''" :avatar="auth.user?.avatar" :size="80" />
+        <div class="d-flex flex-wrap ga-2">
+          <v-btn
+            variant="tonal"
+            prepend-icon="mdi-camera-outline"
+            :loading="avatarBusy"
+            @click="fileInput?.click()"
+          >
+            Foto ändern
+          </v-btn>
+          <v-btn
+            v-if="auth.user?.avatar"
+            variant="text"
+            prepend-icon="mdi-delete-outline"
+            :disabled="avatarBusy"
+            @click="removeAvatar"
+          >
+            Entfernen
+          </v-btn>
+        </div>
+        <input ref="fileInput" type="file" accept="image/*" class="d-none" @change="onAvatarSelected" />
+      </div>
+      <AvatarCropDialog
+        :file="cropFile"
+        :loading="avatarBusy"
+        @cancel="cropFile = null"
+        @confirm="uploadAvatar"
+        @error="onCropError"
+      />
       <v-form @submit.prevent="save">
         <v-text-field
           :model-value="auth.user?.email"
@@ -124,7 +215,7 @@ async function savePrefs() {
       </v-form>
     </v-card>
 
-    <v-card class="pa-4">
+    <v-card class="mb-4 pa-4">
       <v-card-title class="px-0 pt-0">E-Mail Benachrichtigungen</v-card-title>
       <div v-if="prefsLoading" class="text-medium-emphasis">Laden...</div>
       <template v-else>
@@ -145,5 +236,26 @@ async function savePrefs() {
         />
       </template>
     </v-card>
+
+    <v-card class="mb-4 pa-4">
+      <v-card-title class="px-0 pt-0">Darstellung</v-card-title>
+      <v-btn-toggle
+        :model-value="themeChoice"
+        mandatory
+        divided
+        variant="outlined"
+        color="primary"
+        density="comfortable"
+        @update:model-value="setThemeChoice"
+      >
+        <v-btn value="light" prepend-icon="mdi-white-balance-sunny">Hell</v-btn>
+        <v-btn value="dark" prepend-icon="mdi-moon-waning-crescent">Dunkel</v-btn>
+        <v-btn value="system" prepend-icon="mdi-theme-light-dark">System</v-btn>
+      </v-btn-toggle>
+    </v-card>
+
+    <v-btn block variant="outlined" color="error" prepend-icon="mdi-logout" @click="logout">
+      Abmelden
+    </v-btn>
   </div>
 </template>

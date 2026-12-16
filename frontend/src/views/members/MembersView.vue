@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
 import { useSnackbar } from '@/composables/useSnackbar'
+import UserAvatar from '@/components/UserAvatar.vue'
 
 const auth = useAuthStore()
 const snackbar = useSnackbar()
@@ -12,6 +13,7 @@ interface Member {
   email: string
   name: string
   role: string
+  avatar: string | null
   created_at: string
 }
 
@@ -113,8 +115,13 @@ onMounted(fetchMembers)
     <!-- Mobile: cards -->
     <div class="d-sm-none">
       <v-card v-for="member in members" :key="member.id" class="mb-3 pa-4">
-        <div class="text-subtitle-1 font-weight-medium">{{ member.name }}</div>
-        <div class="text-body-2 text-medium-emphasis">{{ member.email }}</div>
+        <div class="d-flex align-center ga-3">
+          <UserAvatar :name="member.name" :avatar="member.avatar" />
+          <div class="min-w-0">
+            <div class="text-subtitle-1 font-weight-medium">{{ member.name }}</div>
+            <div class="text-body-2 text-medium-emphasis text-truncate">{{ member.email }}</div>
+          </div>
+        </div>
         <div class="d-flex justify-space-between align-center mt-2">
           <v-select
             v-if="auth.isAdmin && member.id !== auth.user?.id"
@@ -148,7 +155,12 @@ onMounted(fetchMembers)
       </thead>
       <tbody>
         <tr v-for="member in members" :key="member.id">
-          <td>{{ member.name }}</td>
+          <td>
+            <div class="d-flex align-center ga-3">
+              <UserAvatar :name="member.name" :avatar="member.avatar" :size="32" />
+              {{ member.name }}
+            </div>
+          </td>
           <td>{{ member.email }}</td>
           <td>
             <v-select

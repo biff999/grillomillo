@@ -81,7 +81,7 @@ func GetTasting(db *sql.DB, id int) (*models.TastingDetail, error) {
 	// Votes per item
 	for i := range detail.Items {
 		voteRows, err := db.Query(
-			`SELECT v.user_id, u.name, v.score
+			`SELECT v.user_id, u.name, u.avatar, v.score
 			 FROM tasting_votes v JOIN users u ON u.id = v.user_id
 			 WHERE v.tasting_item_id = $1 ORDER BY u.name`, detail.Items[i].ID)
 		if err != nil {
@@ -91,7 +91,7 @@ func GetTasting(db *sql.DB, id int) (*models.TastingDetail, error) {
 		var count int
 		for voteRows.Next() {
 			var vote models.TastingVoteDetail
-			if err := voteRows.Scan(&vote.UserID, &vote.UserName, &vote.Score); err != nil {
+			if err := voteRows.Scan(&vote.UserID, &vote.UserName, &vote.UserAvatar, &vote.Score); err != nil {
 				voteRows.Close()
 				return nil, err
 			}
@@ -119,7 +119,7 @@ func GetTasting(db *sql.DB, id int) (*models.TastingDetail, error) {
 
 	// Participants
 	partRows, err := db.Query(
-		`SELECT tp.tasting_id, tp.user_id, u.name, tp.joined_at
+		`SELECT tp.tasting_id, tp.user_id, u.name, u.avatar, tp.joined_at
 		 FROM tasting_participants tp JOIN users u ON u.id = tp.user_id
 		 WHERE tp.tasting_id = $1 ORDER BY tp.joined_at`, id)
 	if err != nil {
@@ -128,7 +128,7 @@ func GetTasting(db *sql.DB, id int) (*models.TastingDetail, error) {
 	defer partRows.Close()
 	for partRows.Next() {
 		var p models.TastingParticipant
-		if err := partRows.Scan(&p.TastingID, &p.UserID, &p.UserName, &p.JoinedAt); err != nil {
+		if err := partRows.Scan(&p.TastingID, &p.UserID, &p.UserName, &p.UserAvatar, &p.JoinedAt); err != nil {
 			return nil, err
 		}
 		detail.Participants = append(detail.Participants, p)

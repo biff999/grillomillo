@@ -2,6 +2,7 @@ export interface EventResponse {
   event_id: number
   user_id: number
   user_name: string
+  user_avatar: string | null
   status: 'accepted' | 'declined' | 'maybe'
 }
 
