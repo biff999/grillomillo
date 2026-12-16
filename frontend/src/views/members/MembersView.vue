@@ -179,7 +179,7 @@ onMounted(() => {
           <template #append>
             <v-chip
               size="small"
-              :color="isExpired(invite) ? 'error' : 'secondary'"
+              :color="isExpired(invite) ? 'error' : 'primary'"
               class="mr-1"
             >
               {{ isExpired(invite) ? 'Abgelaufen' : 'Ausstehend' }}

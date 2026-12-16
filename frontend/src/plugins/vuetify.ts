@@ -29,16 +29,19 @@ export default createVuetify({
           background: '#0d0d1a',
           surface: '#161625',
           'surface-variant': '#1e1e32',
-          primary: '#c8102e',
-          'primary-darken-1': '#a30d25',
-          secondary: '#1b1464',
-          'secondary-darken-1': '#120d45',
-          error: '#ef4444',
+          // Dark mode uses lighter shades of the brand colors so they stay
+          // readable as text on the dark background (MD3 tone ~80).
+          primary: '#9fa4ff',
+          secondary: '#ff6b7a',
+          brand: '#1b1464',
+          error: '#ffb4ab',
           success: '#2ecc71',
           'on-background': '#f0f0f5',
           'on-surface': '#f0f0f5',
-          'on-primary': '#ffffff',
-          'on-secondary': '#ffffff',
+          'on-primary': '#1a1a2e',
+          'on-secondary': '#1a1a2e',
+          'on-brand': '#ffffff',
+          'on-error': '#690005',
         },
       },
       light: {
@@ -47,16 +50,17 @@ export default createVuetify({
           background: '#f5f5fa',
           surface: '#ffffff',
           'surface-variant': '#eeeef4',
-          primary: '#c8102e',
-          'primary-darken-1': '#a30d25',
-          secondary: '#1b1464',
-          'secondary-darken-1': '#120d45',
-          error: '#d32f2f',
+          primary: '#3a3ab8',
+          secondary: '#c8102e',
+          brand: '#1b1464',
+          error: '#b3261e',
           success: '#2e7d32',
           'on-background': '#1a1a2e',
           'on-surface': '#1a1a2e',
           'on-primary': '#ffffff',
           'on-secondary': '#ffffff',
+          'on-brand': '#ffffff',
+          'on-error': '#ffffff',
         },
       },
     },
@@ -68,7 +72,7 @@ export default createVuetify({
     VCard: {
       variant: 'elevated',
     },
-    // Drawer is secondary-colored; primary buttons would be red on navy.
+    // Drawer is brand navy; primary buttons would be blue on navy.
     VNavigationDrawer: {
       VBtn: {
         color: null,

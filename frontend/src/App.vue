@@ -47,13 +47,13 @@ function onNavClick() {
 <template>
   <v-app>
     <template v-if="auth.isAuthenticated">
-      <v-app-bar v-if="!mdAndUp" color="secondary" density="compact">
+      <v-app-bar v-if="!mdAndUp" color="brand" density="compact">
         <v-app-bar-nav-icon @click="drawer = !drawer" />
         <AppLogo :height="28" class="ml-1" />
         <v-app-bar-title class="ml-2 font-weight-bold">Grillomillo</v-app-bar-title>
       </v-app-bar>
 
-      <v-navigation-drawer v-model="drawer" color="secondary" :permanent="mdAndUp">
+      <v-navigation-drawer v-model="drawer" color="brand" :permanent="mdAndUp">
         <template v-if="mdAndUp">
           <div class="d-flex align-center pa-4 pb-2">
             <AppLogo :height="36" />
