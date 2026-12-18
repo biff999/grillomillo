@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useAuthStore } from '@/stores/auth'
-import { api } from '@/api'
+import { errorMessage } from '@/api'
+import { useGalleriesController } from '@/controllers/galleries'
 import { useSnackbar } from '@/composables/useSnackbar'
 
-const auth = useAuthStore()
+const galleries = useGalleriesController()
 const snackbar = useSnackbar()
 
 const emit = defineEmits<{
@@ -26,16 +26,12 @@ async function fetchMetadata() {
   if (!formUrl.value) return
   fetching.value = true
   try {
-    const { data } = await api.post(
-      '/galleries/fetch-metadata',
-      { url: formUrl.value },
-      { headers: { Authorization: `Bearer ${auth.token}` } },
-    )
-    formName.value = data.title || ''
-    formThumbnail.value = data.thumbnail_url || ''
-    formProvider.value = data.provider || ''
-  } catch (err: any) {
-    snackbar.error(err.response?.data?.error || 'Metadaten konnten nicht abgerufen werden')
+    const metadata = await galleries.fetchMetadata(formUrl.value)
+    formName.value = metadata.title || ''
+    formThumbnail.value = metadata.thumbnail_url || ''
+    formProvider.value = metadata.provider || ''
+  } catch (err) {
+    snackbar.error(errorMessage(err, 'Metadaten konnten nicht abgerufen werden'))
   } finally {
     fetching.value = false
   }
@@ -60,21 +56,17 @@ async function save() {
   }
   saving.value = true
   try {
-    await api.post(
-      '/galleries',
-      {
-        name: formName.value,
-        thumbnail_url: formThumbnail.value,
-        external_url: formUrl.value,
-        provider: formProvider.value,
-        tags: formTags.value,
-        source_created_at: formDate.value,
-      },
-      { headers: { Authorization: `Bearer ${auth.token}` } },
-    )
+    await galleries.create({
+      name: formName.value,
+      thumbnail_url: formThumbnail.value,
+      external_url: formUrl.value,
+      provider: formProvider.value,
+      tags: formTags.value,
+      source_created_at: formDate.value,
+    })
     emit('saved')
-  } catch (err: any) {
-    snackbar.error(err.response?.data?.error || 'Galerie konnte nicht erstellt werden')
+  } catch (err) {
+    snackbar.error(errorMessage(err, 'Galerie konnte nicht erstellt werden'))
   } finally {
     saving.value = false
   }

@@ -1,19 +1,18 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useAuthStore } from '@/stores/auth'
-import { api } from '@/api'
-import type { Gallery } from './types'
+import { errorMessage } from '@/api'
+import type { Gallery } from '@/api'
+import { useAuthController } from '@/controllers/auth'
+import { useGalleriesController } from '@/controllers/galleries'
+import { useSnackbar } from '@/composables/useSnackbar'
 
 const props = defineProps<{
   gallery: Gallery
 }>()
 
-const emit = defineEmits<{
-  deleted: []
-  updated: []
-}>()
-
-const auth = useAuthStore()
+const auth = useAuthController()
+const galleries = useGalleriesController()
+const snackbar = useSnackbar()
 
 const editingTags = ref(false)
 const editTags = ref<string[]>([])
@@ -49,21 +48,21 @@ function removeEditTag(tag: string) {
 }
 
 async function saveEditTags() {
-  await api.put(
-    `/galleries/${props.gallery.id}/tags`,
-    { tags: editTags.value },
-    { headers: { Authorization: `Bearer ${auth.token}` } },
-  )
-  editingTags.value = false
-  emit('updated')
+  try {
+    await galleries.updateTags(props.gallery.id, editTags.value)
+    editingTags.value = false
+  } catch (err) {
+    snackbar.error(errorMessage(err, 'Tags konnten nicht gespeichert werden.'))
+  }
 }
 
 async function deleteGallery() {
   if (!confirm('Galerie wirklich löschen?')) return
-  await api.delete(`/galleries/${props.gallery.id}`, {
-    headers: { Authorization: `Bearer ${auth.token}` },
-  })
-  emit('deleted')
+  try {
+    await galleries.remove(props.gallery.id)
+  } catch (err) {
+    snackbar.error(errorMessage(err, 'Galerie konnte nicht gelöscht werden.'))
+  }
 }
 </script>
 

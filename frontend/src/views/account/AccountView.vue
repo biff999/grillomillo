@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
-import { api } from '@/api'
+import { useAuthController } from '@/controllers/auth'
+import { useAvatarController } from '@/controllers/avatar'
+import { useNotificationsController } from '@/controllers/notifications'
 import { useSnackbar } from '@/composables/useSnackbar'
+import { useThemeChoice } from '@/composables/useThemeChoice'
 import UserAvatar from '@/components/UserAvatar.vue'
 import AvatarCropDialog from '@/components/AvatarCropDialog.vue'
-import { useThemeChoice } from '@/composables/useThemeChoice'
 
-const auth = useAuthStore()
+const auth = useAuthController()
+const avatars = useAvatarController()
+const notifications = useNotificationsController()
 const snackbar = useSnackbar()
 const router = useRouter()
 const { choice: themeChoice, setChoice: setThemeChoice } = useThemeChoice()
@@ -56,12 +59,7 @@ function onCropError() {
 async function uploadAvatar(blob: Blob) {
   avatarBusy.value = true
   try {
-    const form = new FormData()
-    form.append('avatar', blob, 'avatar.jpg')
-    const { data } = await api.post('/auth/me/avatar', form, {
-      headers: { Authorization: `Bearer ${auth.token}` },
-    })
-    auth.user = data
+    await avatars.upload(blob)
     cropFile.value = null
     snackbar.success('Profilbild wurde geändert.')
   } catch {
@@ -74,10 +72,7 @@ async function uploadAvatar(blob: Blob) {
 async function removeAvatar() {
   avatarBusy.value = true
   try {
-    const { data } = await api.delete('/auth/me/avatar', {
-      headers: { Authorization: `Bearer ${auth.token}` },
-    })
-    auth.user = data
+    await avatars.remove()
     snackbar.success('Profilbild wurde entfernt.')
   } catch {
     snackbar.error('Profilbild konnte nicht entfernt werden.')
@@ -86,7 +81,9 @@ async function removeAvatar() {
   }
 }
 
-const prefs = ref({ event_reminders: true, birthday_reminders: true })
+// Editable copy of the saved preferences for the switches.
+const notificationPrefs = reactive({ ...notifications.preferences })
+
 const prefsLoading = ref(true)
 const prefsSaving = ref(false)
 
@@ -104,10 +101,8 @@ watch(
 
 onMounted(async () => {
   try {
-    const { data } = await api.get('/notifications/preferences', {
-      headers: { Authorization: `Bearer ${auth.token}` },
-    })
-    prefs.value = data
+    await notifications.load()
+    Object.assign(notificationPrefs, notifications.preferences)
   } catch {
     // defaults are fine
   } finally {
@@ -119,12 +114,7 @@ async function save() {
   if (!name.value.trim()) return
   saving.value = true
   try {
-    const { data } = await api.put(
-      '/auth/me',
-      { name: name.value.trim(), birthday: birthday.value || null },
-      { headers: { Authorization: `Bearer ${auth.token}` } },
-    )
-    auth.user = data
+    await auth.updateProfile({ name: name.value.trim(), birthday: birthday.value || null })
     snackbar.success('Profil wurde geändert.')
   } catch {
     snackbar.error('Profil konnte nicht geändert werden.')
@@ -133,13 +123,11 @@ async function save() {
   }
 }
 
-async function savePrefs() {
+async function savePrefs(preferences: { event_reminders: boolean; birthday_reminders: boolean }) {
   prefsSaving.value = true
   try {
-    const { data } = await api.put('/notifications/preferences', prefs.value, {
-      headers: { Authorization: `Bearer ${auth.token}` },
-    })
-    prefs.value = data
+    await notifications.save(preferences)
+    Object.assign(notificationPrefs, notifications.preferences)
   } catch {
     snackbar.error('Einstellungen konnten nicht gespeichert werden.')
   } finally {
@@ -220,19 +208,19 @@ async function savePrefs() {
       <div v-if="prefsLoading" class="text-medium-emphasis">Laden...</div>
       <template v-else>
         <v-switch
-          v-model="prefs.event_reminders"
+          v-model="notificationPrefs.event_reminders"
           label="Events (1 Woche vorher)"
           hide-details
           density="compact"
           class="mb-2"
-          @update:model-value="savePrefs"
+          @update:model-value="savePrefs(notificationPrefs)"
         />
         <v-switch
-          v-model="prefs.birthday_reminders"
+          v-model="notificationPrefs.birthday_reminders"
           label="Geburtstage"
           hide-details
           density="compact"
-          @update:model-value="savePrefs"
+          @update:model-value="savePrefs(notificationPrefs)"
         />
       </template>
     </v-card>

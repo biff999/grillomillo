@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
-import { api } from '@/api'
+import { errorMessage } from '@/api'
+import type { BackupRun } from '@/api'
+import { useAuthController } from '@/controllers/auth'
+import { useBackupController } from '@/controllers/backup'
+import type { RestoreTarget } from '@/controllers/backup'
 import { useSnackbar } from '@/composables/useSnackbar'
-
-const auth = useAuthStore()
-const router = useRouter()
-const snackbar = useSnackbar()
 
 type Phase =
   | 'idle'
@@ -20,54 +19,27 @@ type Phase =
   | 'extract'
   | 'database'
   | 'files'
+
 type Operation = 'backup' | 'restore'
 
-interface BackupSettings {
-  enabled: boolean
-  endpoint: string
-  bucket: string
-  prefix: string
-  key_id: string
-  has_app_key: boolean
-  retention: number
-  weekday: number
-  hour: number
-}
+type PhaseInfo = { key: Exclude<Phase, 'idle'>; label: string; icon: string }
 
-interface BackupRun {
-  id: number
-  trigger: 'manual' | 'scheduled'
-  status: 'running' | 'success' | 'failed'
-  started_at: string
-  finished_at?: string
-  object_key?: string
-  size_bytes?: number
-  error?: string
-}
+const backupPhases: PhaseInfo[] = [
+  { key: 'dump', label: 'Datenbank exportieren', icon: 'mdi-database-export' },
+  { key: 'archive', label: 'Archiv packen', icon: 'mdi-package-variant' },
+  { key: 'upload', label: 'Hochladen', icon: 'mdi-cloud-upload' },
+  { key: 'cleanup', label: 'Aufräumen', icon: 'mdi-broom' },
+]
 
-interface RestoreResult {
-  source: string
-  finished_at: string
-  error?: string
+const restoreFetchPhases: Record<'remote' | 'file', PhaseInfo> = {
+  remote: { key: 'download', label: 'Herunterladen', icon: 'mdi-cloud-download' },
+  file: { key: 'transfer', label: 'Datei hochladen', icon: 'mdi-file-upload' },
 }
-
-interface BackupStatus {
-  running: boolean
-  operation?: Operation
-  phase: Phase
-  progress: number
-  run_id?: number
-  started_at?: string
-  last_restore?: RestoreResult
-}
-
-interface RemoteBackup {
-  key: string
-  size: number
-  last_modified: string
-}
-
-const POLL_INTERVAL_MS = 1500
+const restorePhases: PhaseInfo[] = [
+  { key: 'extract', label: 'Archiv entpacken', icon: 'mdi-package-variant' },
+  { key: 'database', label: 'Datenbank einspielen', icon: 'mdi-database-import' },
+  { key: 'files', label: 'Dateien ersetzen', icon: 'mdi-folder-sync' },
+]
 
 const weekdays = [
   { title: 'Montag', value: 1 },
@@ -83,26 +55,14 @@ const hours = Array.from({ length: 24 }, (_, h) => ({
   value: h,
 }))
 
-type PhaseInfo = { key: Exclude<Phase, 'idle'>; label: string; icon: string }
-
-const backupPhases: PhaseInfo[] = [
-  { key: 'dump', label: 'Datenbank exportieren', icon: 'mdi-database-export' },
-  { key: 'archive', label: 'Archiv packen', icon: 'mdi-package-variant-closed' },
-  { key: 'upload', label: 'Hochladen', icon: 'mdi-cloud-upload' },
-  { key: 'cleanup', label: 'Aufräumen', icon: 'mdi-broom' },
-]
-
-const restoreFetchPhases: Record<'remote' | 'file', PhaseInfo> = {
-  remote: { key: 'download', label: 'Herunterladen', icon: 'mdi-cloud-download' },
-  file: { key: 'transfer', label: 'Datei hochladen', icon: 'mdi-file-upload' },
-}
-const restorePhases: PhaseInfo[] = [
-  { key: 'extract', label: 'Archiv entpacken', icon: 'mdi-package-variant' },
-  { key: 'database', label: 'Datenbank einspielen', icon: 'mdi-database-import' },
-  { key: 'files', label: 'Dateien ersetzen', icon: 'mdi-folder-sync' },
-]
+const auth = useAuthController()
+const backup = useBackupController()
+const router = useRouter()
+const snackbar = useSnackbar()
 
 const loading = ref(true)
+
+// Editable copy of the settings; the app key is only ever entered here.
 const form = ref({
   enabled: false,
   endpoint: '',
@@ -114,68 +74,36 @@ const form = ref({
   weekday: 0,
   hour: 3,
 })
-const hasAppKey = ref(false)
-const encryptionAvailable = ref(true)
-const runs = ref<BackupRun[]>([])
-const nextRunAt = ref<string | null>(null)
-const status = ref<BackupStatus>({ running: false, phase: 'idle', progress: 0 })
 
 const saving = ref(false)
 const testing = ref(false)
 const starting = ref(false)
 
-const remote = ref<RemoteBackup[]>([])
-const remoteLoading = ref(false)
-const remoteError = ref('')
 
 // Restore
-type RestoreSource = { kind: 'remote'; key: string } | { kind: 'file'; file: File }
 const restoreFile = ref<File | null>(null)
-const restoreTarget = ref<RestoreSource | null>(null)
+const restoreTarget = ref<RestoreTarget | null>(null)
 const restoreConfirmed = ref(false)
-const restoreSource = ref<'remote' | 'file'>('remote')
-const uploadProgress = ref<number | null>(null) // set while the file is being uploaded
 
-let pollTimer: ReturnType<typeof setTimeout> | null = null
-
-function authHeaders() {
-  return { headers: { Authorization: `Bearer ${auth.token}` } }
-}
-
-function errorText(err: any, fallback: string): string {
-  return err.response?.data?.error || fallback
-}
-
-const isConfigured = computed(
-  () => !!form.value.endpoint && !!form.value.bucket && !!form.value.key_id && hasAppKey.value,
-)
-
-const lastRun = computed(() => runs.value.find((r) => r.status !== 'running'))
-
-// While a restore file is uploaded, the server knows nothing yet: show a local status.
-const displayStatus = computed<BackupStatus>(() =>
-  uploadProgress.value !== null
-    ? { running: true, operation: 'restore', phase: 'transfer', progress: uploadProgress.value }
-    : status.value,
-)
-
-const isRestore = computed(() => displayStatus.value.operation === 'restore')
+const isRestore = computed(() => backup.displayStatus.operation === 'restore')
 
 const phases = computed(() =>
-  isRestore.value ? [restoreFetchPhases[restoreSource.value], ...restorePhases] : backupPhases,
+  isRestore.value
+    ? [restoreFetchPhases[backup.restoreSource], ...restorePhases]
+    : backupPhases,
 )
 
 const activePhaseIndex = computed(() =>
-  phases.value.findIndex((p) => p.key === displayStatus.value.phase),
+  phases.value.findIndex((p) => p.key === backup.displayStatus.phase),
 )
 
-const showsProgress = computed(() => ['upload', 'download', 'transfer'].includes(displayStatus.value.phase))
-
-const lastRestore = computed(() => status.value.last_restore)
+const showsProgress = computed(() =>
+  ['upload', 'download', 'transfer'].includes(backup.displayStatus.phase),
+)
 
 const phaseText = computed(() => {
-  const percent = `${Math.round(displayStatus.value.progress * 100)} %`
-  switch (displayStatus.value.phase) {
+  const percent = `${Math.round(backup.displayStatus.progress * 100)} %`
+  switch (backup.displayStatus.phase) {
     case 'transfer':
       return `Datei wird hochgeladen … ${percent}`
     case 'download':
@@ -195,65 +123,44 @@ const phaseText = computed(() => {
     case 'cleanup':
       return 'Alte Backups werden aufgeräumt …'
     default:
-      return isRestore.value ? 'Wiederherstellung wird gestartet …' : 'Backup wird gestartet …'
+      return isRestore.value
+        ? 'Wiederherstellung wird gestartet …'
+        : 'Backup wird gestartet …'
   }
 })
 
-function applyOverview(data: any) {
-  const s: BackupSettings = data.settings
+function fillForm() {
   form.value = {
-    enabled: s.enabled,
-    endpoint: s.endpoint,
-    bucket: s.bucket,
-    prefix: s.prefix,
-    key_id: s.key_id,
+    enabled: backup.settings.enabled,
+    endpoint: backup.settings.endpoint,
+    bucket: backup.settings.bucket,
+    prefix: backup.settings.prefix,
+    key_id: backup.settings.key_id,
     app_key: '',
-    retention: s.retention,
-    weekday: s.weekday,
-    hour: s.hour,
-  }
-  hasAppKey.value = s.has_app_key
-  encryptionAvailable.value = data.encryption_available
-  runs.value = data.runs || []
-  nextRunAt.value = data.next_run_at
-  status.value = data.status
-  if (data.status.running && data.status.operation === 'restore') {
-    restoreSource.value = data.status.phase === 'download' ? 'remote' : 'file'
+    retention: backup.settings.retention,
+    weekday: backup.settings.weekday,
+    hour: backup.settings.hour,
   }
 }
 
-async function fetchOverview() {
-  const { data } = await api.get('/admin/backup', authHeaders())
-  applyOverview(data)
-}
-
-async function fetchRemote() {
-  if (!isConfigured.value) return
-  remoteLoading.value = true
-  remoteError.value = ''
+async function loadRemote() {
+  if (!backup.isConfigured) return
   try {
-    const { data } = await api.get('/admin/backup/remote', authHeaders())
-    remote.value = data || []
-  } catch (err: any) {
-    remoteError.value = errorText(err, 'Backups konnten nicht geladen werden')
-  } finally {
-    remoteLoading.value = false
+    await backup.loadRemote()
+  } catch (err) {
+    snackbar.error(errorMessage(err, 'Backups konnten nicht geladen werden'))
   }
-}
-
-function settingsPayload() {
-  return { ...form.value, retention: Number(form.value.retention) }
 }
 
 async function saveSettings() {
   saving.value = true
   try {
-    const { data } = await api.put('/admin/backup/settings', settingsPayload(), authHeaders())
-    applyOverview(data)
+    await backup.saveSettings(form.value.app_key)
+    fillForm()
     snackbar.success('Einstellungen gespeichert')
-    fetchRemote()
-  } catch (err: any) {
-    snackbar.error(errorText(err, 'Speichern fehlgeschlagen'))
+    loadRemote()
+  } catch (err) {
+    snackbar.error(errorMessage(err, 'Speichern fehlgeschlagen'))
   } finally {
     saving.value = false
   }
@@ -262,10 +169,9 @@ async function saveSettings() {
 async function testConnection() {
   testing.value = true
   try {
-    const { data } = await api.post('/admin/backup/test', settingsPayload(), authHeaders())
-    snackbar.success(data.message)
-  } catch (err: any) {
-    snackbar.error(errorText(err, 'Verbindung fehlgeschlagen'))
+    snackbar.success(await backup.testConnection(form.value.app_key))
+  } catch (err) {
+    snackbar.error(errorMessage(err, 'Verbindung fehlgeschlagen'))
   } finally {
     testing.value = false
   }
@@ -274,29 +180,16 @@ async function testConnection() {
 async function startBackup() {
   starting.value = true
   try {
-    await api.post('/admin/backup/run', {}, authHeaders())
-    status.value = { running: true, phase: 'dump', progress: 0 }
-    schedulePoll()
-  } catch (err: any) {
-    snackbar.error(errorText(err, 'Backup konnte nicht gestartet werden'))
+    await backup.startBackup()
+    followStatus()
+  } catch (err) {
+    snackbar.error(errorMessage(err, 'Backup konnte nicht gestartet werden'))
   } finally {
     starting.value = false
   }
 }
 
-function schedulePoll() {
-  stopPolling()
-  pollTimer = setTimeout(poll, POLL_INTERVAL_MS)
-}
-
-function stopPolling() {
-  if (pollTimer) {
-    clearTimeout(pollTimer)
-    pollTimer = null
-  }
-}
-
-function openRestore(source: RestoreSource) {
+function openRestore(source: RestoreTarget) {
   restoreConfirmed.value = false
   restoreTarget.value = source
 }
@@ -305,81 +198,44 @@ async function startRestore() {
   const target = restoreTarget.value
   if (!target) return
   restoreTarget.value = null
-  restoreSource.value = target.kind
   try {
-    if (target.kind === 'remote') {
-      const { data } = await api.post<BackupStatus>(
-        '/admin/backup/restore',
-        { key: target.key },
-        authHeaders(),
-      )
-      status.value = data
-    } else {
-      const form = new FormData()
-      form.append('file', target.file)
-      uploadProgress.value = 0
-      const { data } = await api.post<BackupStatus>('/admin/backup/restore/upload', form, {
-        ...authHeaders(),
-        onUploadProgress: (e) => {
-          uploadProgress.value = e.total ? e.loaded / e.total : 0
-        },
-      })
-      status.value = data
-      restoreFile.value = null
+    await backup.startRestore(target)
+    if (target.kind === 'file') restoreFile.value = null
+    followStatus()
+  } catch (err) {
+    snackbar.error(errorMessage(err, 'Wiederherstellung konnte nicht gestartet werden'))
+  }
+}
+
+/**
+ * Follows the running backup/restore until it finishes, then reports it.
+ * The controller polls while the run is going; this just waits for the outcome.
+ */
+async function followStatus() {
+  let outcome = await backup.followStatus()
+  while (!outcome && backup.displayStatus.running) {
+    outcome = await backup.followStatus()
+  }
+  if (outcome) reportOutcome(outcome)
+}
+
+function reportOutcome(outcome: NonNullable<Awaited<ReturnType<typeof backup.followStatus>>>) {
+  if (outcome.kind === 'backup') {
+    if (outcome.status === 'success') {
+      snackbar.success('Backup erfolgreich hochgeladen')
+    } else if (outcome.status === 'failed') {
+      snackbar.error('Backup fehlgeschlagen')
     }
-    schedulePoll()
-  } catch (err: any) {
-    snackbar.error(errorText(err, 'Wiederherstellung konnte nicht gestartet werden'))
-  } finally {
-    uploadProgress.value = null
-  }
-}
-
-async function poll() {
-  pollTimer = null
-  try {
-    const operation = status.value.operation
-    const { data } = await api.get<BackupStatus>('/admin/backup/status', authHeaders())
-    status.value = data
-    if (data.running) {
-      schedulePoll()
-    } else if (operation === 'restore') {
-      await onRestoreFinished()
-    } else {
-      await onFinished()
-    }
-  } catch {
-    // Transient error (e.g. network): keep trying.
-    schedulePoll()
-  }
-}
-
-async function onFinished() {
-  await fetchOverview()
-  const run = runs.value[0]
-  if (run?.status === 'success') {
-    snackbar.success('Backup erfolgreich hochgeladen')
-  } else if (run?.status === 'failed') {
-    snackbar.error('Backup fehlgeschlagen')
-  }
-  fetchRemote()
-}
-
-async function onRestoreFinished() {
-  const result = status.value.last_restore
-  if (result?.error) {
+  } else if (outcome.result.error) {
     snackbar.error('Wiederherstellung fehlgeschlagen')
   } else {
     snackbar.success('Backup erfolgreich wiederhergestellt')
     // The user table was replaced: the own account may have changed or be gone.
-    await auth.fetchMe()
-    if (!auth.isAuthenticated) {
-      router.push({ name: 'login' })
-      return
-    }
+    void auth.fetchMe().then(() => {
+      if (!auth.isAuthenticated) router.push({ name: 'login' })
+    })
   }
-  await fetchOverview()
-  fetchRemote()
+  loadRemote()
 }
 
 function formatDate(iso?: string | null) {
@@ -418,15 +274,16 @@ function runIcon(run: BackupRun) {
 
 onMounted(async () => {
   try {
-    await fetchOverview()
+    await backup.load()
+    fillForm()
   } finally {
     loading.value = false
   }
-  if (status.value.running) schedulePoll()
-  fetchRemote()
+  if (backup.status.running) followStatus()
+  loadRemote()
 })
 
-onBeforeUnmount(stopPolling)
+onBeforeUnmount(backup.stopFollowing)
 </script>
 
 <template>
@@ -438,7 +295,7 @@ onBeforeUnmount(stopPolling)
     <template v-else>
       <!-- Status -->
       <v-card class="mb-6 pa-4 pa-sm-6">
-        <div v-if="displayStatus.running" class="d-flex flex-column align-center text-center">
+        <div v-if="backup.displayStatus.running" class="d-flex flex-column align-center text-center">
           <div class="position-relative d-flex align-center justify-center my-4 w-24 h-24">
             <span
               class="position-absolute rounded-circle bg-primary opacity-20 w-full h-full motion-safe:animate-ping"
@@ -454,7 +311,7 @@ onBeforeUnmount(stopPolling)
           <div class="text-body-2 text-medium-emphasis mb-4">{{ phaseText }}</div>
 
           <v-progress-linear
-            :model-value="displayStatus.progress * 100"
+            :model-value="backup.displayStatus.progress * 100"
             :indeterminate="!showsProgress"
             color="primary"
             rounded
@@ -481,22 +338,22 @@ onBeforeUnmount(stopPolling)
           class="d-flex flex-column flex-sm-row align-sm-center justify-space-between ga-4"
         >
           <div class="d-flex align-center ga-4">
-            <v-avatar :color="lastRun ? runIcon(lastRun).color : 'surface-variant'" variant="tonal" size="56">
-              <v-icon size="28">{{ lastRun ? runIcon(lastRun).icon : 'mdi-cloud-off-outline' }}</v-icon>
+            <v-avatar :color="backup.lastRun ? runIcon(backup.lastRun).color : 'surface-variant'" variant="tonal" size="56">
+              <v-icon size="28">{{ backup.lastRun ? runIcon(backup.lastRun).icon : 'mdi-cloud-off-outline' }}</v-icon>
             </v-avatar>
             <div>
               <div class="text-subtitle-1 font-weight-medium">
-                <template v-if="!lastRun">Noch kein Backup erstellt</template>
-                <template v-else-if="lastRun.status === 'success'">Letztes Backup erfolgreich</template>
+                <template v-if="!backup.lastRun">Noch kein Backup erstellt</template>
+                <template v-else-if="backup.lastRun.status === 'success'">Letztes Backup erfolgreich</template>
                 <template v-else>Letztes Backup fehlgeschlagen</template>
               </div>
-              <div v-if="lastRun" class="text-body-2 text-medium-emphasis">
-                {{ formatDate(lastRun.started_at) }}
-                <template v-if="lastRun.size_bytes"> · {{ formatBytes(lastRun.size_bytes) }}</template>
+              <div v-if="backup.lastRun" class="text-body-2 text-medium-emphasis">
+                {{ formatDate(backup.lastRun.started_at) }}
+                <template v-if="backup.lastRun.size_bytes"> · {{ formatBytes(backup.lastRun.size_bytes) }}</template>
               </div>
               <div class="text-body-2 text-medium-emphasis">
                 Nächstes Backup:
-                {{ nextRunAt ? formatDate(nextRunAt) : 'automatische Backups deaktiviert' }}
+                {{ backup.nextRunAt ? formatDate(backup.nextRunAt) : 'automatische Backups deaktiviert' }}
               </div>
             </div>
           </div>
@@ -504,27 +361,27 @@ onBeforeUnmount(stopPolling)
             color="primary"
             prepend-icon="mdi-cloud-upload"
             :loading="starting"
-            :disabled="!isConfigured || displayStatus.running"
+            :disabled="!backup.isConfigured || backup.displayStatus.running"
             @click="startBackup"
           >
             Jetzt sichern
           </v-btn>
         </div>
-        <v-alert v-if="!displayStatus.running && lastRun?.status === 'failed'" type="error" variant="tonal" density="compact" class="mt-4">
-          {{ lastRun.error }}
+        <v-alert v-if="!backup.displayStatus.running && backup.lastRun?.status === 'failed'" type="error" variant="tonal" density="compact" class="mt-4">
+          {{ backup.lastRun.error }}
         </v-alert>
         <v-alert
-          v-if="!displayStatus.running && lastRestore"
-          :type="lastRestore.error ? 'error' : 'success'"
+          v-if="!backup.displayStatus.running && backup.status.last_restore"
+          :type="backup.status.last_restore.error ? 'error' : 'success'"
           variant="tonal"
           density="compact"
           class="mt-4"
         >
-          <template v-if="lastRestore.error">
-            Wiederherstellung von {{ lastRestore.source }} fehlgeschlagen: {{ lastRestore.error }}
+          <template v-if="backup.status.last_restore.error">
+            Wiederherstellung von {{ backup.status.last_restore.source }} fehlgeschlagen: {{ backup.status.last_restore.error }}
           </template>
           <template v-else>
-            {{ lastRestore.source }} wurde am {{ formatDate(lastRestore.finished_at) }} wiederhergestellt.
+            {{ backup.status.last_restore.source }} wurde am {{ formatDate(backup.status.last_restore.finished_at) }} wiederhergestellt.
           </template>
         </v-alert>
       </v-card>
@@ -538,7 +395,7 @@ onBeforeUnmount(stopPolling)
               Wöchentliche Sicherung der Datenbank und Bilder in einen B2-Bucket (S3-kompatible API).
             </v-card-subtitle>
 
-            <v-alert v-if="!encryptionAvailable" type="warning" variant="tonal" density="compact" class="mb-4">
+            <v-alert v-if="!backup.encryptionAvailable" type="warning" variant="tonal" density="compact" class="mb-4">
               <code>BACKUP_ENCRYPTION_KEY</code> ist auf dem Server nicht gesetzt. Zugangsdaten können erst
               gespeichert werden, wenn der Schlüssel konfiguriert ist.
             </v-alert>
@@ -576,8 +433,8 @@ onBeforeUnmount(stopPolling)
                 type="password"
                 autocomplete="new-password"
                 prepend-inner-icon="mdi-key-outline"
-                :placeholder="hasAppKey ? '•••••••• gespeichert' : ''"
-                :hint="hasAppKey ? 'Leer lassen, um den gespeicherten Schlüssel zu behalten' : ''"
+                :placeholder="backup.hasAppKey ? '•••••••• gespeichert' : ''"
+                :hint="backup.hasAppKey ? 'Leer lassen, um den gespeicherten Schlüssel zu behalten' : ''"
                 persistent-hint
                 persistent-placeholder
                 class="mb-2"
@@ -620,24 +477,24 @@ onBeforeUnmount(stopPolling)
                 variant="text"
                 size="small"
                 color="on-surface-variant"
-                :loading="remoteLoading"
-                :disabled="!isConfigured"
+                :loading="backup.remote.loading"
+                :disabled="!backup.isConfigured"
                 aria-label="Aktualisieren"
-                @click="fetchRemote"
+                @click="loadRemote"
               />
             </div>
-            <div v-if="!isConfigured" class="text-body-2 text-medium-emphasis">
+            <div v-if="!backup.isConfigured" class="text-body-2 text-medium-emphasis">
               Noch nicht konfiguriert.
             </div>
-            <v-alert v-else-if="remoteError" type="error" variant="tonal" density="compact">
-              {{ remoteError }}
+            <v-alert v-else-if="backup.remote.error" type="error" variant="tonal" density="compact">
+              {{ backup.remote.error }}
             </v-alert>
-            <div v-else-if="!remoteLoading && remote.length === 0" class="text-body-2 text-medium-emphasis">
+            <div v-else-if="!backup.remote.loading && backup.remote.backups.length === 0" class="text-body-2 text-medium-emphasis">
               Keine Backups im Bucket gefunden.
             </div>
             <v-list v-else density="compact" class="pa-0">
               <v-list-item
-                v-for="b in remote"
+                v-for="b in backup.remote.backups"
                 :key="b.key"
                 prepend-icon="mdi-zip-box-outline"
                 :title="fileName(b.key)"
@@ -651,7 +508,7 @@ onBeforeUnmount(stopPolling)
                     variant="text"
                     size="small"
                     color="on-surface-variant"
-                    :disabled="displayStatus.running"
+                    :disabled="backup.displayStatus.running"
                     aria-label="Wiederherstellen"
                     @click="openRestore({ kind: 'remote', key: b.key })"
                   />
@@ -672,14 +529,14 @@ onBeforeUnmount(stopPolling)
               accept=".tar.gz,.tgz,application/gzip"
               prepend-icon=""
               prepend-inner-icon="mdi-zip-box-outline"
-              :disabled="displayStatus.running"
+              :disabled="backup.displayStatus.running"
               show-size
             />
             <div class="d-flex justify-end">
               <v-btn
                 variant="outlined"
                 prepend-icon="mdi-backup-restore"
-                :disabled="!restoreFile || displayStatus.running"
+                :disabled="!restoreFile || backup.displayStatus.running"
                 @click="restoreFile && openRestore({ kind: 'file', file: restoreFile })"
               >
                 Wiederherstellen
@@ -690,9 +547,9 @@ onBeforeUnmount(stopPolling)
           <!-- History -->
           <v-card class="pa-4">
             <v-card-title class="px-0 pt-0">Verlauf</v-card-title>
-            <div v-if="runs.length === 0" class="text-body-2 text-medium-emphasis">Noch keine Durchläufe.</div>
+            <div v-if="backup.runs.length === 0" class="text-body-2 text-medium-emphasis">Noch keine Durchläufe.</div>
             <v-list v-else density="compact" class="pa-0">
-              <v-list-item v-for="run in runs" :key="run.id" class="px-0">
+              <v-list-item v-for="run in backup.runs" :key="run.id" class="px-0">
                 <template #prepend>
                   <v-icon :color="runIcon(run).color">{{ runIcon(run).icon }}</v-icon>
                 </template>

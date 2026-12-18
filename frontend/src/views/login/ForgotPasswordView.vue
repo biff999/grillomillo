@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { api } from '@/api'
+import { useAuthController } from '@/controllers/auth'
 import AppLogo from '@/components/AppLogo.vue'
+
+const auth = useAuthController()
 
 const email = ref('')
 const sent = ref(false)
@@ -12,7 +14,7 @@ async function handleSubmit() {
   error.value = ''
   loading.value = true
   try {
-    await api.post('/auth/forgot-password', { email: email.value })
+    await auth.forgotPassword(email.value)
     sent.value = true
   } catch {
     error.value = 'Anfrage konnte nicht gesendet werden.'

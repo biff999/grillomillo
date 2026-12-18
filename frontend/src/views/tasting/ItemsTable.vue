@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { Item } from './types'
+import type { Item } from '@/api'
 
 const props = defineProps<{
   items: Item[]

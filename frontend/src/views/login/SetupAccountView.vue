@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
-import { api } from '@/api'
+import { errorMessage } from '@/api'
+import { useAuthController } from '@/controllers/auth'
 import AppLogo from '@/components/AppLogo.vue'
 
 const route = useRoute()
 const router = useRouter()
-const auth = useAuthStore()
+const auth = useAuthController()
 
 const name = ref('')
 const password = ref('')
@@ -31,17 +31,10 @@ async function handleSetup() {
 
   loading.value = true
   try {
-    const { data } = await api.post('/auth/setup', {
-      token: route.params.token,
-      name: name.value,
-      password: password.value,
-    })
-    auth.token = data.token
-    auth.user = data.user
-    localStorage.setItem('token', data.token)
+    await auth.setupAccount(String(route.params.token), name.value, password.value)
     router.push('/')
-  } catch (err: any) {
-    error.value = err.response?.data?.error || 'Konto konnte nicht eingerichtet werden'
+  } catch (err) {
+    error.value = errorMessage(err, 'Konto konnte nicht eingerichtet werden')
   } finally {
     loading.value = false
   }

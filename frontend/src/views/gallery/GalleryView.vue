@@ -1,29 +1,20 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { useAuthStore } from '@/stores/auth'
-import { api } from '@/api'
-import type { Gallery } from './types'
+import { useAuthController } from '@/controllers/auth'
+import { useGalleriesController } from '@/controllers/galleries'
 import GalleryCard from './GalleryCard.vue'
 import GalleryForm from './GalleryForm.vue'
 
-const auth = useAuthStore()
+const auth = useAuthController()
+const galleries = useGalleriesController()
 
-const galleries = ref<Gallery[]>([])
 const showForm = ref(false)
-
-async function fetchGalleries() {
-  const { data } = await api.get('/galleries', {
-    headers: { Authorization: `Bearer ${auth.token}` },
-  })
-  galleries.value = data || []
-}
 
 function onSaved() {
   showForm.value = false
-  fetchGalleries()
 }
 
-onMounted(fetchGalleries)
+onMounted(galleries.load)
 </script>
 
 <template>
@@ -41,13 +32,9 @@ onMounted(fetchGalleries)
       @cancel="showForm = false"
     />
 
-    <v-row v-if="galleries.length">
-      <v-col v-for="gallery in galleries" :key="gallery.id" cols="12" sm="6" lg="4">
-        <GalleryCard
-          :gallery="gallery"
-          @deleted="fetchGalleries"
-          @updated="fetchGalleries"
-        />
+    <v-row v-if="galleries.galleries.length">
+      <v-col v-for="gallery in galleries.galleries" :key="gallery.id" cols="12" sm="6" lg="4">
+        <GalleryCard :gallery="gallery" />
       </v-col>
     </v-row>
 

@@ -1,16 +1,13 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
-import { api } from '@/api'
+import { useTastingsController } from '@/controllers/tastings'
 import { useSnackbar } from '@/composables/useSnackbar'
-import type { TastingEntry } from './types'
 
-const auth = useAuthStore()
 const router = useRouter()
+const tastings = useTastingsController()
 const snackbar = useSnackbar()
 
-const tastings = ref<TastingEntry[]>([])
 const showForm = ref(false)
 const formName = ref('')
 const saving = ref(false)
@@ -19,10 +16,7 @@ const reloading = ref(false)
 async function loadTastings() {
   reloading.value = true
   try {
-    const { data } = await api.get('/tastings', {
-      headers: { Authorization: `Bearer ${auth.token}` },
-    })
-    tastings.value = data || []
+    await tastings.load()
   } catch {
     snackbar.error('Tastings konnten nicht geladen werden.')
   } finally {
@@ -34,14 +28,10 @@ async function createTasting() {
   if (!formName.value.trim()) return
   saving.value = true
   try {
-    const { data } = await api.post(
-      '/tastings',
-      { name: formName.value.trim() },
-      { headers: { Authorization: `Bearer ${auth.token}` } },
-    )
+    const id = await tastings.create(formName.value.trim())
     formName.value = ''
     showForm.value = false
-    router.push({ name: 'tasting-detail', params: { id: data.id } })
+    router.push({ name: 'tasting-detail', params: { id } })
   } catch {
     snackbar.error('Tasting konnte nicht erstellt werden.')
   } finally {
@@ -94,13 +84,13 @@ onMounted(loadTastings)
       </v-form>
     </v-card>
 
-    <div v-if="tastings.length === 0 && !showForm" class="text-center text-medium-emphasis pa-8">
+    <div v-if="tastings.tastings.length === 0 && !showForm" class="text-center text-medium-emphasis pa-8">
       Noch keine Tastings vorhanden.
     </div>
 
     <div class="d-flex flex-column ga-3">
       <v-card
-        v-for="t in tastings"
+        v-for="t in tastings.tastings"
         :key="t.id"
         :to="{ name: 'tasting-detail', params: { id: t.id } }"
       >

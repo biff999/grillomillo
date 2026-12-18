@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { api } from '@/api'
+import { errorMessage } from '@/api'
+import { useAuthController } from '@/controllers/auth'
 import AppLogo from '@/components/AppLogo.vue'
 
 const route = useRoute()
+const auth = useAuthController()
 
 const password = ref('')
 const passwordConfirm = ref('')
@@ -28,13 +30,10 @@ async function handleReset() {
 
   loading.value = true
   try {
-    await api.post('/auth/reset-password', {
-      token: route.params.token,
-      password: password.value,
-    })
+    await auth.resetPassword(String(route.params.token), password.value)
     success.value = true
-  } catch (err: any) {
-    error.value = err.response?.data?.error || 'Passwort konnte nicht zurückgesetzt werden'
+  } catch (err) {
+    error.value = errorMessage(err, 'Passwort konnte nicht zurückgesetzt werden')
   } finally {
     loading.value = false
   }

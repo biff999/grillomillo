@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import type { EventDetail } from './types'
+import type { EventDetail } from '@/api'
 import { useSnackbar } from '@/composables/useSnackbar'
 
 const props = defineProps<{

@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { useAuthStore } from '@/stores/auth'
-import { api } from '@/api'
-import type { EventDetail } from './types'
+import { errorMessage } from '@/api'
+import type { EventDetail, EventStatus } from '@/api'
+import { useAuthController } from '@/controllers/auth'
+import { useEventsController } from '@/controllers/events'
+import { useSnackbar } from '@/composables/useSnackbar'
 import UserAvatar from '@/components/UserAvatar.vue'
 
 const props = defineProps<{
@@ -12,12 +14,14 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   toggle: []
-  respond: [status: string]
+  respond: [status: EventStatus]
   edit: []
   delete: []
 }>()
 
-const auth = useAuthStore()
+const auth = useAuthController()
+const events = useEventsController()
+const snackbar = useSnackbar()
 
 const isBirthday = !!props.event.birthday_user_id
 
@@ -78,17 +82,11 @@ function mapsUrl(location: string) {
 }
 
 async function downloadIcal() {
-  const { data } = await api.get(`/events/${props.event.id}/ical`, {
-    headers: { Authorization: `Bearer ${auth.token}` },
-    responseType: 'blob',
-  })
-  const blob = new Blob([data], { type: 'text/calendar' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `event-${props.event.id}.ics`
-  a.click()
-  URL.revokeObjectURL(url)
+  try {
+    await events.downloadIcal(props.event)
+  } catch (err) {
+    snackbar.error(errorMessage(err, 'Kalenderdatei konnte nicht geladen werden.'))
+  }
 }
 </script>
 

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useDisplay } from 'vuetify'
-import { useAuthStore } from '@/stores/auth'
+import { useAuthController } from '@/controllers/auth'
 import AppLogo from '@/components/AppLogo.vue'
 import AppSnackbar from '@/components/AppSnackbar.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { useThemeChoice } from '@/composables/useThemeChoice'
 
-const auth = useAuthStore()
+const auth = useAuthController()
 const { mdAndUp } = useDisplay()
 const drawer = ref(true)
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Item } from './types'
+import type { Item } from '@/api'
 
 defineProps<{
   items: Item[]

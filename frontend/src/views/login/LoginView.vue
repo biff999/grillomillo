@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
+import { useAuthController } from '@/controllers/auth'
 import AppLogo from '@/components/AppLogo.vue'
 
-const auth = useAuthStore()
+const auth = useAuthController()
 const router = useRouter()
 const email = ref('')
 const password = ref('')

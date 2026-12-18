@@ -1,21 +1,15 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { useAuthStore } from '@/stores/auth'
-import { api } from '@/api'
+import { errorMessage } from '@/api'
+import type { Invite, Member } from '@/api'
+import { useAuthController } from '@/controllers/auth'
+import { useMembersController } from '@/controllers/members'
 import { useSnackbar } from '@/composables/useSnackbar'
 import UserAvatar from '@/components/UserAvatar.vue'
 
-const auth = useAuthStore()
+const auth = useAuthController()
+const directory = useMembersController()
 const snackbar = useSnackbar()
-
-interface Member {
-  id: number
-  email: string
-  name: string
-  role: string
-  avatar: string | null
-  created_at: string
-}
 
 const roles = [
   { title: 'Mitglied', value: 'member' },
@@ -23,39 +17,14 @@ const roles = [
   { title: 'Admin', value: 'admin' },
 ]
 
-interface Invite {
-  id: number
-  email: string
-  role: string
-  expires_at: string
-  created_at: string
-}
-
 const inviteRoles = [
   { title: 'Mitglied', value: 'member' },
   { title: 'Schreiberling', value: 'scribbler' },
 ]
 
-const members = ref<Member[]>([])
-const invites = ref<Invite[]>([])
 const inviteEmail = ref('')
 const inviteRole = ref('member')
 const inviting = ref(false)
-
-async function fetchMembers() {
-  const { data } = await api.get('/members', {
-    headers: { Authorization: `Bearer ${auth.token}` },
-  })
-  members.value = data || []
-}
-
-async function fetchInvites() {
-  if (!auth.isAdmin) return
-  const { data } = await api.get('/invites', {
-    headers: { Authorization: `Bearer ${auth.token}` },
-  })
-  invites.value = data || []
-}
 
 function isExpired(invite: Invite) {
   return new Date(invite.expires_at) < new Date()
@@ -68,30 +37,22 @@ function roleTitle(role: string) {
 async function revokeInvite(invite: Invite) {
   if (!confirm(`Einladung für ${invite.email} zurückziehen?`)) return
   try {
-    await api.delete(`/invites/${invite.id}`, {
-      headers: { Authorization: `Bearer ${auth.token}` },
-    })
-    invites.value = invites.value.filter((i) => i.id !== invite.id)
+    await directory.revokeInvite(invite)
     snackbar.success('Einladung zurückgezogen')
-  } catch (err: any) {
-    snackbar.error(err.response?.data?.error || 'Einladung konnte nicht zurückgezogen werden')
+  } catch (err) {
+    snackbar.error(errorMessage(err, 'Einladung konnte nicht zurückgezogen werden'))
   }
 }
 
 async function sendInvite() {
   inviting.value = true
   try {
-    const { data } = await api.post(
-      '/auth/invite',
-      { email: inviteEmail.value, role: inviteRole.value },
-      { headers: { Authorization: `Bearer ${auth.token}` } },
-    )
-    snackbar.success(data.message)
+    const message = await directory.sendInvite(inviteEmail.value, inviteRole.value)
+    snackbar.success(message)
     inviteEmail.value = ''
     inviteRole.value = 'member'
-    await fetchInvites()
-  } catch (err: any) {
-    snackbar.error(err.response?.data?.error || 'Einladung konnte nicht gesendet werden')
+  } catch (err) {
+    snackbar.error(errorMessage(err, 'Einladung konnte nicht gesendet werden'))
   } finally {
     inviting.value = false
   }
@@ -99,29 +60,19 @@ async function sendInvite() {
 
 async function changeRole(member: Member, newRole: string) {
   try {
-    await api.put(
-      `/members/${member.id}/role`,
-      { role: newRole },
-      { headers: { Authorization: `Bearer ${auth.token}` } },
-    )
-    member.role = newRole
+    await directory.changeRole(member, newRole)
   } catch {
     snackbar.error('Rolle konnte nicht geändert werden')
-    // revert on error
-    await fetchMembers()
   }
 }
 
 async function deleteMember(member: Member) {
   if (!confirm(`${member.name || member.email} wirklich löschen? Das kann nicht rückgängig gemacht werden.`)) return
   try {
-    await api.delete(`/members/${member.id}`, {
-      headers: { Authorization: `Bearer ${auth.token}` },
-    })
-    members.value = members.value.filter((m) => m.id !== member.id)
+    await directory.remove(member)
     snackbar.success('Mitglied gelöscht')
-  } catch (err: any) {
-    snackbar.error(err.response?.data?.error || 'Mitglied konnte nicht gelöscht werden')
+  } catch (err) {
+    snackbar.error(errorMessage(err, 'Mitglied konnte nicht gelöscht werden'))
   }
 }
 
@@ -131,10 +82,7 @@ function roleColor(role: string) {
   return 'default'
 }
 
-onMounted(() => {
-  fetchMembers()
-  fetchInvites()
-})
+onMounted(directory.load)
 </script>
 
 <template>
@@ -167,10 +115,10 @@ onMounted(() => {
       </v-form>
     </v-card>
 
-    <v-card v-if="auth.isAdmin && invites.length" class="mb-6">
+    <v-card v-if="auth.isAdmin && directory.invites.length" class="mb-6">
       <v-card-title>Offene Einladungen</v-card-title>
       <v-list lines="two">
-        <v-list-item v-for="invite in invites" :key="invite.id" prepend-icon="mdi-email-fast-outline">
+        <v-list-item v-for="invite in directory.invites" :key="invite.id" prepend-icon="mdi-email-fast-outline">
           <v-list-item-title class="text-truncate">{{ invite.email }}</v-list-item-title>
           <v-list-item-subtitle>
             {{ roleTitle(invite.role) }} · eingeladen am
@@ -198,7 +146,7 @@ onMounted(() => {
 
     <!-- Mobile: cards -->
     <div class="d-sm-none">
-      <v-card v-for="member in members" :key="member.id" class="mb-3 pa-4">
+      <v-card v-for="member in directory.members" :key="member.id" class="mb-3 pa-4">
         <div class="d-flex align-center ga-3">
           <UserAvatar :name="member.name" :avatar="member.avatar" />
           <div class="min-w-0">
@@ -249,7 +197,7 @@ onMounted(() => {
         </tr>
       </thead>
       <tbody>
-        <tr v-for="member in members" :key="member.id">
+        <tr v-for="member in directory.members" :key="member.id">
           <td>
             <div class="d-flex align-center ga-3">
               <UserAvatar :name="member.name" :avatar="member.avatar" :size="32" />

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
-import { useAuthStore } from '@/stores/auth'
-import { api } from '@/api'
+import { useAuthController } from '@/controllers/auth'
+import { useRulesController } from '@/controllers/rules'
 import { useSnackbar } from '@/composables/useSnackbar'
 import { useEditor, EditorContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
@@ -9,12 +9,10 @@ import Link from '@tiptap/extension-link'
 import Underline from '@tiptap/extension-underline'
 import { TextStyle, FontSize } from '@tiptap/extension-text-style'
 
-const auth = useAuthStore()
+const auth = useAuthController()
+const rules = useRulesController()
 const snackbar = useSnackbar()
 
-const content = ref('')
-const editorName = ref('')
-const updatedAt = ref('')
 const loading = ref(true)
 const saving = ref(false)
 const editing = ref(false)
@@ -91,13 +89,8 @@ function setFontSize(size: string) {
 async function loadRules() {
   loading.value = true
   try {
-    const { data } = await api.get('/rules', {
-      headers: { Authorization: `Bearer ${auth.token}` },
-    })
-    content.value = data.content || ''
-    editorName.value = data.editor_name || ''
-    updatedAt.value = data.updated_at || ''
-    editor.value?.commands.setContent(content.value)
+    await rules.load()
+    editor.value?.commands.setContent(rules.content)
   } catch {
     snackbar.error('Statuten konnten nicht geladen werden.')
   } finally {
@@ -114,19 +107,14 @@ function startEditing() {
 function cancelEditing() {
   editing.value = false
   editor.value?.setEditable(false)
-  editor.value?.commands.setContent(content.value)
+  editor.value?.commands.setContent(rules.content)
 }
 
 async function saveRules() {
   saving.value = true
   try {
     const html = editor.value?.getHTML() || ''
-    const { data } = await api.put('/rules', { content: html }, {
-      headers: { Authorization: `Bearer ${auth.token}` },
-    })
-    content.value = data.content
-    editorName.value = data.editor_name || ''
-    updatedAt.value = data.updated_at || ''
+    await rules.save(html)
     editing.value = false
     editor.value?.setEditable(false)
     snackbar.success('Statuten gespeichert.')
@@ -308,7 +296,7 @@ onBeforeUnmount(() => {
             @click="editor?.chain().focus().redo().run()"
           />
           <v-spacer />
-          <v-btn color="primary" size="small" prepend-icon="mdi-content-save" :loading="saving" @click="saveRules">
+          <v-btn color="primary" size="small" prepend-icon="mdi-rules.content-save" :loading="saving" @click="saveRules">
             Speichern
           </v-btn>
           <v-btn size="small" variant="text" @click="cancelEditing">Abbrechen</v-btn>
@@ -318,14 +306,14 @@ onBeforeUnmount(() => {
       <!-- Editor -->
       <v-card class="pa-4 pa-md-6">
         <editor-content :editor="editor" class="tiptap-content" />
-        <div v-if="!content && !editing" class="text-medium-emphasis text-center pa-4">
+        <div v-if="!rules.content && !editing" class="text-medium-emphasis text-center pa-4">
           Noch keine Statuten vorhanden.
         </div>
       </v-card>
 
       <!-- Last edited info -->
-      <div v-if="editorName && updatedAt" class="text-caption text-medium-emphasis mt-2">
-        Zuletzt bearbeitet von {{ editorName }} am {{ formatDate(updatedAt) }}
+      <div v-if="rules.editorName && rules.updatedAt" class="text-caption text-medium-emphasis mt-2">
+        Zuletzt bearbeitet von {{ rules.editorName }} am {{ formatDate(rules.updatedAt) }}
       </div>
     </template>
   </div>

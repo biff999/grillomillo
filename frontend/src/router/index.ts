@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
+import { useAuthController } from '@/controllers/auth'
 import LoginView from '@/views/login/LoginView.vue'
 
 const router = createRouter({
@@ -89,7 +89,7 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
-  const auth = useAuthStore()
+  const auth = useAuthController()
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     return { name: 'login' }
   }
