@@ -78,7 +78,7 @@ onMounted(events.load)
 <template>
   <div>
     <div class="d-flex justify-space-between align-center mb-4 flex-wrap ga-2">
-      <h2 class="text-h5 font-weight-bold">Kalender</h2>
+      <h2 class="text-h5 font-weight-bold">Termine</h2>
       <v-btn color="primary" prepend-icon="mdi-plus" @click="startCreate">
         Neues Event
       </v-btn>

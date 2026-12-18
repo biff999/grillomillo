@@ -22,7 +22,7 @@ onBeforeUnmount(() => stopFollowingTheme?.())
 
 const navItems = computed(() => {
   const items = [
-    { title: 'Kalender', to: '/calendar', icon: 'mdi-calendar' },
+    { title: 'Termine', to: '/calendar', icon: 'mdi-calendar' },
     { title: 'Galerie', to: '/gallery', icon: 'mdi-image-multiple' },
     { title: 'Tastings', to: '/voting', icon: 'mdi-glass-wine' },
     { title: 'Statuten', to: '/rules', icon: 'mdi-book-open-variant' },
