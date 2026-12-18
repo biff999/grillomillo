@@ -75,6 +75,7 @@ func main() {
 
 	// Public routes
 	mux.HandleFunc("POST /api/auth/login", h.Login)
+	mux.HandleFunc("POST /api/auth/logout", h.Logout)
 	mux.HandleFunc("POST /api/auth/setup", h.SetupAccount)
 	mux.HandleFunc("POST /api/auth/forgot-password", h.ForgotPassword)
 	mux.HandleFunc("POST /api/auth/reset-password", h.ResetPassword)

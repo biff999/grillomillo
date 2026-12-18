@@ -9,25 +9,26 @@ export interface User {
   avatar: string | null
 }
 
-export interface AuthSession {
-  token: string
-  user: User
-}
-
 export interface Profile {
   name: string
   birthday: string | null
 }
 
+// The session lives in an HttpOnly cookie that the backend sets and the browser
+// sends along; the frontend never sees the token.
 export const auth = {
-  async login(email: string, password: string): Promise<AuthSession> {
-    const { data } = await http.post<AuthSession>('/auth/login', { email, password })
+  async login(email: string, password: string): Promise<User> {
+    const { data } = await http.post<User>('/auth/login', { email, password })
     return data
   },
 
-  async setupAccount(token: string, name: string, password: string): Promise<AuthSession> {
-    const { data } = await http.post<AuthSession>('/auth/setup', { token, name, password })
+  async setupAccount(token: string, name: string, password: string): Promise<User> {
+    const { data } = await http.post<User>('/auth/setup', { token, name, password })
     return data
+  },
+
+  async logout(): Promise<void> {
+    await http.post('/auth/logout')
   },
 
   async forgotPassword(email: string): Promise<void> {

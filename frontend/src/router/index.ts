@@ -90,12 +90,10 @@ const router = createRouter({
 
 router.beforeEach(async (to) => {
   const auth = useAuthController()
+  // On the first navigation, find out whether the session cookie is still valid.
+  await auth.restoreSession()
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     return { name: 'login' }
-  }
-  // On a page reload the user isn't loaded yet; the role is needed for admin routes.
-  if (to.meta.requiresAdmin && auth.isAuthenticated && !auth.user) {
-    await auth.fetchMe()
   }
   if (to.meta.requiresAdmin && !auth.isAdmin) {
     return { name: 'home' }

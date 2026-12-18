@@ -28,7 +28,7 @@ export { configureHttp } from './http'
 export { avatarUrl } from './avatar'
 export { ApiError, errorMessage } from './errors'
 
-export type { User, AuthSession, Profile } from './auth'
+export type { User, Profile } from './auth'
 export type { Member } from './members'
 export type { Invite } from './invites'
 export type { EventDetail, EventResponse, EventStatus, EventInput } from './events'

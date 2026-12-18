@@ -3,33 +3,25 @@ import { api } from '@/api'
 import type { User } from '@/api'
 import { defineController, resetControllers } from './defineController'
 
-const TOKEN_KEY = 'token'
-
 export const useAuthController = defineController(
   () => {
-    const token = ref(localStorage.getItem(TOKEN_KEY) || '')
+    // The session itself is an HttpOnly cookie; a loaded user means it is valid.
     const user = ref<User | null>(null)
 
-    const isAuthenticated = computed(() => !!token.value)
+    const isAuthenticated = computed(() => !!user.value)
     const isAdmin = computed(() => user.value?.role === 'admin')
     const isScribbler = computed(() => user.value?.role === 'scribbler')
-
-    function authenticate(session: { token: string; user: User }) {
-      token.value = session.token
-      user.value = session.user
-      localStorage.setItem(TOKEN_KEY, session.token)
-    }
 
     function setUser(updated: User) {
       user.value = updated
     }
 
     async function login(email: string, password: string) {
-      authenticate(await api.auth.login(email, password))
+      setUser(await api.auth.login(email, password))
     }
 
     async function setupAccount(token: string, name: string, password: string) {
-      authenticate(await api.auth.setupAccount(token, name, password))
+      setUser(await api.auth.setupAccount(token, name, password))
     }
 
     async function forgotPassword(email: string) {
@@ -40,29 +32,45 @@ export const useAuthController = defineController(
       await api.auth.resetPassword(token, password)
     }
 
-    /** Reloads the current user. Logs out if the token is no longer valid. */
+    /** Reloads the current user. Clears the session if the cookie is missing or no longer valid. */
     async function fetchMe() {
-      if (!token.value) return
       try {
         setUser(await api.auth.me())
       } catch {
-        logout()
+        clearSession()
       }
+    }
+
+    let restoring: Promise<void> | null = null
+
+    /** Loads the user from an existing session cookie, once per page load. */
+    function restoreSession() {
+      restoring ??= fetchMe()
+      return restoring
     }
 
     async function updateProfile(profile: { name: string; birthday: string | null }) {
       setUser(await api.auth.updateMe(profile))
     }
 
-    function logout() {
-      token.value = ''
+    function clearSession() {
+      if (!user.value) return
       user.value = null
-      localStorage.removeItem(TOKEN_KEY)
-      // The token is gone, so every other controller's data is stale.
+      // The user is gone, so every other controller's data is stale.
       resetControllers()
     }
 
-    return { token, user, isAuthenticated, isAdmin, isScribbler, login, setupAccount, forgotPassword, resetPassword, fetchMe, updateProfile, setUser, logout }
+    /** Deletes the session cookie. Never throws: locally the user is logged out either way. */
+    async function logout() {
+      clearSession()
+      try {
+        await api.auth.logout()
+      } catch {
+        // Offline or server error: the cookie stays, but expires on its own.
+      }
+    }
+
+    return { user, isAuthenticated, isAdmin, isScribbler, login, setupAccount, forgotPassword, resetPassword, fetchMe, restoreSession, updateProfile, setUser, logout }
   },
   { persistent: true },
 )

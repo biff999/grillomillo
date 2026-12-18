@@ -3,7 +3,6 @@ package middleware
 import (
 	"context"
 	"net/http"
-	"strings"
 
 	"github.com/biff999/grillomillo/backend/internal/auth"
 )
@@ -12,16 +11,18 @@ type contextKey string
 
 const UserClaimsKey contextKey = "claims"
 
+// Auth requires a valid session cookie. The cookie is SameSite=Strict, so
+// cross-site requests never carry it, which protects against CSRF.
 func Auth(tokenService *auth.TokenService) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			header := r.Header.Get("Authorization")
-			if !strings.HasPrefix(header, "Bearer ") {
+			cookie, err := r.Cookie(auth.CookieName)
+			if err != nil {
 				http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
 				return
 			}
 
-			claims, err := tokenService.Validate(strings.TrimPrefix(header, "Bearer "))
+			claims, err := tokenService.Validate(cookie.Value)
 			if err != nil {
 				http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
 				return

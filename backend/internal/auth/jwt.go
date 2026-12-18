@@ -7,6 +7,12 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
+// CookieName is the HttpOnly cookie that carries the session token.
+const CookieName = "session"
+
+// TokenLifetime is how long a session token (and its cookie) stays valid.
+const TokenLifetime = 24 * time.Hour
+
 type TokenService struct {
 	secret []byte
 }
@@ -26,7 +32,7 @@ func (t *TokenService) Generate(userID int, role string) (string, error) {
 		UserID: userID,
 		Role:   role,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(TokenLifetime)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 		},
 	}

@@ -16,7 +16,6 @@ let stopFollowingTheme: (() => void) | undefined
 
 onMounted(() => {
   stopFollowingTheme = followTheme()
-  auth.fetchMe()
 })
 
 onBeforeUnmount(() => stopFollowingTheme?.())

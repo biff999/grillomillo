@@ -65,9 +65,8 @@ func (h *Handler) DeleteAvatar(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(user)
 }
 
-// ServeAvatar serves an avatar file. It is public (images cannot send the
-// Bearer token), but file names are random and never listed. A new upload gets
-// a new name, so files can be cached forever.
+// ServeAvatar serves an avatar file. It is public, but file names are random
+// and never listed. A new upload gets a new name, so files can be cached forever.
 func (h *Handler) ServeAvatar(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	if !avatar.ValidName(name) {

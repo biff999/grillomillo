@@ -16,8 +16,8 @@ const snackbar = useSnackbar()
 const router = useRouter()
 const { choice: themeChoice, setChoice: setThemeChoice } = useThemeChoice()
 
-function logout() {
-  auth.logout()
+async function logout() {
+  await auth.logout()
   router.push('/login')
 }
 

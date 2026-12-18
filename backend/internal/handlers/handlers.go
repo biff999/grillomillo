@@ -54,16 +54,43 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := h.tokenService.Generate(user.ID, string(user.Role))
-	if err != nil {
+	if err := h.startSession(w, user); err != nil {
 		http.Error(w, `{"error":"internal error"}`, http.StatusInternalServerError)
 		return
 	}
 
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"token": token,
-		"user":  user,
-	})
+	json.NewEncoder(w).Encode(user)
+}
+
+// startSession sets the HttpOnly session cookie for the user.
+func (h *Handler) startSession(w http.ResponseWriter, user *models.User) error {
+	token, err := h.tokenService.Generate(user.ID, string(user.Role))
+	if err != nil {
+		return err
+	}
+	http.SetCookie(w, h.sessionCookie(token, int(auth.TokenLifetime.Seconds())))
+	return nil
+}
+
+// sessionCookie builds the session cookie. maxAge < 0 deletes it. It is only
+// Secure when the app runs on HTTPS, so local development over HTTP works.
+func (h *Handler) sessionCookie(value string, maxAge int) *http.Cookie {
+	return &http.Cookie{
+		Name:     auth.CookieName,
+		Value:    value,
+		Path:     "/api",
+		MaxAge:   maxAge,
+		HttpOnly: true,
+		Secure:   strings.HasPrefix(h.baseURL, "https://"),
+		SameSite: http.SameSiteStrictMode,
+	}
+}
+
+// Logout deletes the session cookie. It is public so that an expired session
+// can always be cleared.
+func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, h.sessionCookie("", -1))
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
@@ -249,17 +276,13 @@ func (h *Handler) SetupAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := h.tokenService.Generate(user.ID, string(user.Role))
-	if err != nil {
+	if err := h.startSession(w, user); err != nil {
 		http.Error(w, `{"error":"internal error"}`, http.StatusInternalServerError)
 		return
 	}
 
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"token": token,
-		"user":  user,
-	})
+	json.NewEncoder(w).Encode(user)
 }
 
 func (h *Handler) ForgotPassword(w http.ResponseWriter, r *http.Request) {

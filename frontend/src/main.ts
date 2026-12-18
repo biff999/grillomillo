@@ -10,11 +10,12 @@ const app = createApp(App)
 
 const auth = useAuthController()
 
-// Every request carries the token; an expired or invalid one logs the user out.
+// A 401 while logged in means the session expired: log out. (A 401 while logged
+// out, e.g. wrong password or no session on startup, needs no reaction.)
 configureHttp({
-  getToken: () => auth.token,
   onUnauthorized: () => {
-    auth.logout()
+    if (!auth.isAuthenticated) return
+    void auth.logout()
     void router.push({ name: 'login' })
   },
 })
