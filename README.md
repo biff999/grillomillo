@@ -4,7 +4,7 @@ Members-only webapp for our friend group.
 
 ## Features
 
-### Kalender
+### Termine
 - Events erstellen mit Titel, Datum/Uhrzeit, Beschreibung und Ort
 - RSVP-System (Zusage / Absage / Vielleicht)
 - Automatische E-Mail-Erinnerungen 1 Woche vor dem Event
@@ -13,7 +13,7 @@ Members-only webapp for our friend group.
 
 ### Geburtstage
 - Geburtstag im Profil hinterlegen
-- Automatische Geburtstags-Events im Kalender für das aktuelle Jahr
+- Automatische Geburtstags-Events für das aktuelle Jahr
 - E-Mail-Benachrichtigung an alle Mitglieder am Geburtstag
 - Jährliche Neugenerierung, Aufräumen am Jahresende
 
